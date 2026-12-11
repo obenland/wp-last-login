@@ -4,7 +4,7 @@ Contributors: obenland
 Tags: admin, user, login, last login, login date
 Donate link: <https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=K32M878XHREQC>
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 9
 License: GPLv2 or later
