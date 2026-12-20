@@ -24,7 +24,7 @@
 	},
 	"devDependencies": {
 		"@wordpress/env": "^12.3.0",
-		"@wordpress/scripts": "^37.3.0"
+		"@wordpress/scripts": "^38.0.1"
 	},
 	"overrides": {
 		"serialize-javascript": "^7.0.5",
