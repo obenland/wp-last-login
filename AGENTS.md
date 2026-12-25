@@ -47,12 +47,12 @@ Display timestamps with `wp_date()`, which converts them to the site's timezone.
 
 Two hooks write the timestamp:
 
-1. `wp_login` → `wpll_wp_login` — normal logins. Leaves users alone who still have to finish Two Factor's second step.
+1. `wp_login` → `wpll_wp_login` — normal logins. Leaves users alone who still have to finish Two Factor’s second step.
 2. `two_factor_user_authenticated` → `wpll_two_factor_user_authenticated` — logins with the Two Factor plugin, once the second step is done.
 
-Two Factor shows its second step during `wp_login` and ends the request there. Up to version 0.14 it did so at the default priority, usually before our callback. Since 0.15 it runs last, so our callback sees a correct password before the login is complete. Moving our callback behind it isn't an option: other code that redirects on `wp_login` and exits would keep us from recording those logins.
+Two Factor shows its second step during `wp_login` and ends the request there. Up to version 0.14 it did so at the default priority, usually before our callback. Since 0.15 it runs last, so our callback sees a correct password before the login is complete. Moving our callback behind it isn’t an option: other code that redirects on `wp_login` and exits would keep us from recording those logins.
 
-The check is specific to Two Factor on purpose. Not every plugin with a second step announces its end through `wp_login` (WP 2FA doesn't), so skipping unfinished logins in general would stop recording some users altogether.
+The check is specific to Two Factor on purpose. Not every plugin with a second step announces its end through `wp_login` (WP 2FA doesn’t), so skipping unfinished logins in general would stop recording some users altogether. It looks for Two Factor’s callback instead of the active plugin, because Jetpack’s single sign-on removes that callback when WordPress.com has already asked for a second step. Those logins are complete and need to be recorded.
 
 ### Column rendering (conditional)
 
@@ -80,7 +80,7 @@ The day options must never include users without a recorded login (`0` or no met
 
 - `tests/bootstrap.php` loads the plugin via `muplugins_loaded` and resolves the WP test library from (in order) `WP_TESTS_DIR`, `WP_DEVELOP_DIR`, a sibling `../../../../tests/phpunit` path, or `/tmp/wordpress-tests-lib`. Under `npm run test-php` the wp-env container provides the test library, not Composer.
 - Tests extend `WP_UnitTestCase`. Creating a user via the factory triggers `user_register`, which seeds `wp-last-login = 0` — rely on that rather than inserting meta manually when testing the "never logged in" path.
-- All three wp-env sites have the same pinned version of the real Two Factor plugin, inactive outside of the tests that need it. In PHPUnit, don't run the `wp_login` action for a user with a second step: Two Factor ends the process.
+- All three wp-env sites have the same pinned version of the real Two Factor plugin, inactive outside of the tests that need it. In PHPUnit, don’t run the `wp_login` action for a user with a second step: Two Factor ends the process.
 - When asserting "meta was set to now," sample `time()` before and after the call and assert the stored value is within the window, not an exact value (see `test_wp_login_updates_meta`). `time()` can advance mid-test.
 - `phpunit.xml` scopes coverage to `./` excluding `tests/`, `vendor/`, `node_modules/` — so `uninstall.php` and the login, column, and filter code paths are all measured. `tests/bootstrap.php` measures what runs while WordPress loads the plugin, and `tests/direct-access.php` the guard against opening the plugin file directly.
 - Each feature has an e2e test; add one with every new feature. The helpers in `tests/e2e/utils.js` replace **all** users on the site other than `admin`.
