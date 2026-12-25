@@ -63,7 +63,8 @@ jobs:
               shell: bash
               run: |
                   set -euo pipefail
-                  npm run test-php-coverage | tee coverage.log
+                  # Below 100%, fail only after saving the summary for the comment.
+                  npm run test-php-coverage | tee coverage.log || status=$?
                   filtered_output=$(sed -n '/^Code Coverage Report:/,$p' coverage.log)
                   echo "$filtered_output" | tee coverage-summary.txt
                   {
@@ -71,8 +72,10 @@ jobs:
                       echo "$filtered_output"
                       echo "EOF"
                   } >> "$GITHUB_ENV"
+                  exit "${status:-0}"
 
             - name: Find Comment
+              if: ${{ !cancelled() && env.coverage_summary }}
               uses: peter-evans/find-comment@v4
               id: fc
               with:
@@ -81,6 +84,7 @@ jobs:
                   body-includes: PHPUnit Coverage Report
 
             - name: Create or Update Comment
+              if: ${{ !cancelled() && env.coverage_summary }}
               uses: peter-evans/create-or-update-comment@v5
               with:
                   comment-id: ${{ steps.fc.outputs.comment-id }}

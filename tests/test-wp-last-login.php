@@ -44,9 +44,7 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that the two_factor_user_authenticated action writes a
-	 * timestamp within the call window to user meta. Required because Two
-	 * Factor halts wp_login.
+	 * Tests that confirming a second factor in the Two Factor plugin records the login time.
 	 */
 	public function test_two_factor_user_authenticated_updates_meta() {
 		$user = self::factory()->user->create_and_get();
@@ -61,8 +59,7 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that registering a user seeds a 0 timestamp so new users
-	 * appear in meta_value_num sorts.
+	 * Tests that registering a user seeds a 0 timestamp.
 	 */
 	public function test_user_register_seeds_zero() {
 		$user_id = self::factory()->user->create();
@@ -584,11 +581,7 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that the plugin points WordPress at its `lang/` subdirectory
-	 * for translations on init, which ran before the tests. Catches a typo
-	 * in the path argument to load_plugin_textdomain. The custom path is on a
-	 * protected property; reflection is the only public-API-free way
-	 * to read it back across WP versions.
+	 * Tests that translations load from `lang/`. The path is set on init, and only reflection can read it.
 	 */
 	public function test_load_textdomain_registers_path() {
 		global $wp_textdomain_registry;
@@ -605,10 +598,7 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests the exact CSS string printed on both kinds of user list screens.
-	 * The exact width is part of the contract — a regression that tweaks
-	 * `14%` to something that breaks the layout in a CI run wouldn't be
-	 * caught by a substring match.
+	 * Tests the exact CSS, including the width, on both kinds of user list screens.
 	 */
 	public function test_column_style_outputs_css() {
 		$css = '<style>.column-wp-last-login { width: 14%; }</style>';
