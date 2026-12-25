@@ -4,26 +4,30 @@ This file provides guidance to coding agents working in this repository.
 
 ## Project
 
-WP Last Login is a single-file WordPress plugin that adds a "Last Login" column (sortable) to the Users admin screen and tracks login timestamps per user in user meta.
+WP Last Login is a single-file WordPress plugin that adds a "Last Login" column (sortable and filterable) to the Users admin screen and tracks login timestamps per user in user meta.
 
 ## Commands
 
-Local development runs inside `@wordpress/env` (Docker). Node `>=24` (pinned in `.nvmrc`) and Composer are required on the host.
+Local development runs inside `@wordpress/env` (Docker). Node and Composer are required on the host. CI uses Node 22 from `.nvmrc`; `engines` in `package.json` asks for `>=24`, which npm only warns about.
 
-- `composer install` — install PHPCS, WPCS, PHPCompatibilityWP, and `yoast/phpunit-polyfills`. PHPUnit itself is provided by the wp-env `tests-cli` container at runtime (it also arrives transitively in `vendor/` via polyfills, but CI runs against the container's copy).
+- `composer install` — install PHPCS, WPCS, PHPCompatibilityWP, and `yoast/phpunit-polyfills`, which brings PHPUnit. The npm scripts run these from `vendor/` inside the container, so install them first.
 - `npm ci` — install `@wordpress/env` and `@wordpress/scripts`.
-- `npm run start` — boot the wp-env container (WP latest, PHP 8.3, this plugin mounted). Once running, the admin is at `http://localhost:8888` (`admin` / `password`).
+- `npm run start` — boot the development site (WP latest, PHP 8.3, plugin active) at `http://localhost:8888` (`admin` / `password`). Linting PHP and the e2e tests need it running.
+- `npm run start:tests` — boot the separate PHPUnit site from `.wp-env.tests.json` on port 8889. The `test-php*` scripts need it running.
 - `npm run lint` — runs `lint:php`, `lint:md`, `lint:pkg-json` in sequence. Each can be invoked individually; `lint:php` / `lint:php:fix` run PHPCS/PHPCBF **inside the wp-env container** against `phpcs.xml.dist`.
-- `npm run format` — `wp-scripts format` (Prettier) over tracked files, honouring `.prettierignore`.
-- `npm run test-php` — runs PHPUnit inside the `tests-cli` container against single-site WordPress. The `--env-cwd` is computed by `bin/wp-env-run.js` from `path.basename(process.cwd())`, so the same script works in CI, regular checkouts, and worktrees with non-canonical directory names — no POSIX command substitution required.
-- `npm run test-php-multisite` — same, multisite. The plugin registers network columns, so run this before releases.
-- `npm run test-e2e` — runs Playwright against the wp-env tests environment at `http://localhost:8889`. Specs live in `tests/e2e/specs/`. Tests seed data by shelling out to `npx wp-env run tests-cli wp …` (see `tests/e2e/specs/last-login-sort.test.js`).
-- Need to run tests against a specific combination? Set `WP_ENV_PHP_VERSION` and `WP_ENV_CORE` before `npm run start` (see `.github/workflows/phpunit.yml` for the exact env shape).
+- `npm run format` — `wp-scripts format` (Prettier) over tracked files, honoring `.prettierignore`.
+- `npm run test-php` — runs PHPUnit against single-site WordPress. The plugin is mounted at a fixed path, so this also works from a worktree with another directory name.
+- `npm run test-php-multisite` — same, multisite. `phpunit.yml` doesn't run it; on pull requests only the coverage job does.
+- `npm run test-e2e` — runs the Playwright specs in `tests/e2e/specs/` against the development site on port 8888 (set in `playwright.config.js`). Tests seed data by shelling out to `npx wp-env run cli wp …` (see `last-login-sort.test.js`).
+- Need to run tests against a specific combination? Set `WP_ENV_PHP_VERSION` and `WP_ENV_CORE` before starting either site (see `.github/workflows/phpunit.yml` for the exact env shape).
 
 CI lives in `.github/workflows/`:
 
-- `wpcs.yml` — PHPCS (PHP 8.3, `phpcs.xml.dist`) + markdownlint + package.json lint (`npm run lint:md` / `lint:pkg-json`).
-- `phpunit.yml` — three-row matrix: **PHP 8.1 / WP 6.5** (floor), **PHP 8.3 / WP latest**, **PHP 8.5 / WP trunk** (nightly canary). The floor row cannot go below PHP 8.1: `wordpress:php7.4` and `wordpress:php8.0` are Debian 11 images, and wp-env's `apt-get install $PHPIZE_DEPS` now 404s against the archived bullseye pool.
+- `wpcs.yml` — PHPCS (PHP 8.3, `phpcs.xml.dist`) + markdownlint + package.json lint (`npm run lint:md` / `lint:pkg-json`). markdownlint wants a heading at the top of every file, which is why `CLAUDE.md` has one.
+- `phpunit.yml` — three-row matrix: **PHP 8.1 / WP 6.5** (floor), **PHP 8.3 / WP latest**, **PHP 8.5 / WP trunk** (canary). The floor row cannot go below PHP 8.1: `wordpress:php7.4` and `wordpress:php8.0` are Debian 11 images, and wp-env's `apt-get install $PHPIZE_DEPS` now 404s against the archived bullseye pool.
+- `phpunit-coverage.yml` — single-site and multisite PHPUnit on pull requests, with a coverage comment.
+- `playwright.yml` — e2e tests (PHP 8.3 / WP latest).
+- `update-tested-up-to.yml` — weekly; tests against a new WordPress version, then bumps `Tested up to:`, merges the PR and syncs the readme to WordPress.org.
 
 ## Architecture
 
@@ -31,7 +35,9 @@ The entire plugin is `wp-last-login.php` — a flat, procedural file with `wpll_
 
 ### Data model
 
-A single user meta key, `wp-last-login`, stores a Unix timestamp (or `0` for "never"). The `0` default is important: `wpll_activate` (activation hook) and `wpll_user_register` (`user_register` action) seed it so that `ORDER BY meta_value_num` includes users who have never logged in — otherwise they'd be excluded from sorted lists (see the reference to the support thread in `wpll_activate`'s docblock, and changelog entry for v3).
+A single user meta key, `wp-last-login`, stores a Unix timestamp. Two states mean “no recorded login”: `0`, which `wpll_user_register` sets for new users, and no meta row at all, for users who existed before the plugin was activated. Nothing is seeded on activation, because that timed out on large sites. Handle both states in every query.
+
+Display timestamps with `wp_date()`, which converts them to the site's timezone. `date_i18n()` expects an already shifted timestamp and showed UTC until version 10.
 
 ### Login capture
 
@@ -44,7 +50,7 @@ Two hooks write the timestamp:
 
 All hooks are registered unconditionally. `wpll_add_column` and `wpll_pre_get_users` apply `wpll_current_user_can` when they run, and leave the columns or the query alone if it returns false. Don't move that check back to load time: must-use plugins would call `current_user_can()` before pluggable functions exist, and themes would add their callback too late. Login capture never consults the filter, so site owners can gate visibility by role without disabling tracking.
 
-Column functions are registered on three column filters — `manage_users_columns`, `wpmu_users_columns`, `manage_site-users-network_columns` — plus two sortable filters — `manage_users_sortable_columns` and `manage_users-network_sortable_columns` (note the hyphen; this is the network-admin variant) — and `manage_users_custom_column` for the cell content. Sorting is implemented in `wpll_pre_get_users` by rewriting `orderby` to `meta_value_num` against the `wp-last-login` meta key.
+Column functions are registered on three column filters — `manage_users_columns`, `wpmu_users_columns`, `manage_site-users-network_columns` — plus two sortable filters — `manage_users_sortable_columns` and `manage_users-network_sortable_columns` (note the hyphen; this is the network-admin variant) — and `manage_users_custom_column` for the cell content. Sorting is implemented in `wpll_pre_get_users` by rewriting `orderby` to `meta_value_num` with an `EXISTS` / `NOT EXISTS` meta query. A plain `meta_key` would drop users without a meta row.
 
 ### Filtering by last login
 
@@ -58,27 +64,28 @@ The day options must never include users without a recorded login (`0` or no met
 
 ### Public filters
 
-- `wpll_current_user_can` (bool) — gate seeing and sorting by the column. Applied at the point of use, not at load.
+- `wpll_current_user_can` (bool) — gate seeing, sorting, and filtering by last login. Applied at the point of use, not at load.
 - `wpll_date_format` (string) — override the date format (defaults to the site's `date_format` option).
+- `wpll_no_login_output` (string, user ID) — override the placeholder for users without a recorded login. Printed as is, so callbacks escape their own markup.
 
 ## Testing notes
 
-- `tests/bootstrap.php` loads the plugin via `muplugins_loaded` and resolves the WP test library from (in order) `WP_TESTS_DIR`, `WP_DEVELOP_DIR`, a sibling `../../../../tests/phpunit` path, or `/tmp/wordpress-tests-lib`. Under `npm run test-php` this resolves via the wp-env `tests-cli` container — the test library is provided by the container, not Composer.
+- `tests/bootstrap.php` loads the plugin via `muplugins_loaded` and resolves the WP test library from (in order) `WP_TESTS_DIR`, `WP_DEVELOP_DIR`, a sibling `../../../../tests/phpunit` path, or `/tmp/wordpress-tests-lib`. Under `npm run test-php` the wp-env container provides the test library, not Composer.
 - Tests extend `WP_UnitTestCase`. Creating a user via the factory triggers `user_register`, which seeds `wp-last-login = 0` — rely on that rather than inserting meta manually when testing the "never logged in" path.
 - When asserting "meta was set to now," sample `time()` before and after the call and assert the stored value is within the window, not an exact value (see `test_wp_login_updates_meta`). `time()` can advance mid-test.
-- `phpunit.xml` scopes coverage to `./` excluding `tests/`, `vendor/`, `node_modules/` — so `uninstall.php` and the activation/login/column code paths are all measured.
+- `phpunit.xml` scopes coverage to `./` excluding `tests/`, `vendor/`, `node_modules/` — so `uninstall.php` and the login, column, and filter code paths are all measured.
 
 ## Conventions
 
 - WordPress Coding Standards (enforced by CI via `phpcs.xml.dist`, which layers `PHPCompatibilityWP` on top of `WordPress`). Yoda conditions, `snake_case`, `wpll_` prefix on every global function.
 - Escape on output (`esc_attr`, `esc_html`) — follow the pattern in `wpll_manage_users_custom_column` when adding markup.
-- Bump both the `Version:` header in `wp-last-login.php` and `Stable tag:` in `readme.txt` together. Add a matching `== Changelog ==` entry in `readme.txt`, and bump `Tested up to:` when verifying against a new WordPress release. `Requires at least:` (WP) and `Requires PHP:` must match what CI's PHPUnit matrix actually exercises.
+- For a release, bump the `Version:` header in `wp-last-login.php`, `Stable tag:` in `README.md`, and `version` in `package.json` together, and add an entry under `## Changelog` in `README.md`. `Requires at least:` (WP) and `Requires PHP:` must match what CI's PHPUnit matrix actually exercises.
 - Supported PHP range: **8.1 – 8.5**, declared in `composer.json` as `">=8.1"` (and `config.platform.php`), in `README.md` as `Requires PHP: 8.1`, pinned via `<config name="testVersion" value="8.1-"/>` in `phpcs.xml.dist`, and exercised by the PHPUnit matrix. Avoid language features newer than 8.1 (no `readonly` classes, no `json_validate()`) — PHPCompatibilityWP will flag them.
 
 ## Release
 
-Pushing a git tag triggers `.github/workflows/deploy.yml`, which deploys to the WordPress.org SVN repo via `10up/action-wordpress-plugin-deploy`. Pushes to `trunk` trigger `push-asset-readme-update.yml` to sync `readme.txt` and `.wordpress-org/` assets to WordPress.org without cutting a release. `.distignore` controls what's excluded from the deployed zip — add new dev-only files (tests, configs, lockfiles, AGENTS.md, CLAUDE.md) there or they'll ship to users.
+Pushing a git tag triggers `.github/workflows/deploy.yml`, which deploys to the WordPress.org SVN repo via `10up/action-wordpress-plugin-deploy`. Pushes to `trunk` trigger `push-asset-readme-update.yml` to sync `README.md` and `.wordpress-org/` assets to WordPress.org without cutting a release, so readme changes, including release notes, go live on merge. `.distignore` controls what's excluded from the deployed zip — add new dev-only files (tests, configs, lockfiles, AGENTS.md, CLAUDE.md) there or they'll ship to users.
 
 ## Playground
 
-`.wordpress-org/blueprints/blueprint.json` boots the plugin in WordPress Playground (PHP 8.3) with seeded test users (one with a recent login, one with yesterday's login, one that has never logged in) — useful for manually exercising the column and sort without standing up wp-env.
+`.wordpress-org/blueprints/blueprint.json` configures the WordPress.org live preview (PHP 8.3) with users that logged in just now, yesterday, and never. It doesn't install the plugin itself.
