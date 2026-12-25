@@ -72,7 +72,7 @@ The day options must never include users without a recorded login (`0` or no met
 
 ### Ability
 
-`wpll_register_ability` registers `wp-last-login/get-users` with the Abilities API (WordPress 6.9), which AI assistants reach through the MCP adapter. It needs the `public` meta flag for that, and the same flag under `mcp` for adapter 0.4.1; `show_in_rest` alone isn’t enough. Users with and without a recorded login are never mixed in one result, so sorting only ever sees real timestamps. `wpll_current_user_can` applies here, too.
+`wpll_register_ability` registers `wp-last-login/get-users` with the Abilities API (WordPress 6.9), which AI assistants reach through the MCP adapter. It needs the `public` meta flag for that, and the same flag under `mcp` for adapter versions before 0.6; `show_in_rest` alone isn’t enough. Users with and without a recorded login are never mixed in one result, so sorting only ever sees real timestamps. `wpll_current_user_can` applies here, too.
 
 ### Public filters
 

@@ -65,7 +65,7 @@ Filter `wpll_no_login_output`. It receives the default placeholder markup and th
 
 ### How do I hide the column from non-admin users?
 
-Filter `wpll_current_user_can` and return a capability check, for example in a small plugin, a must-use plugin, or your theme’s `functions.php`. Login tracking still happens — only seeing, sorting, and filtering by last login is gated:
+Filter `wpll_current_user_can` and return a capability check, for example in a small plugin, a must-use plugin, or your theme’s `functions.php`. Login tracking still happens — only seeing, sorting, and filtering by last login is gated, including for AI assistants and other tools:
 
     add_filter( 'wpll_current_user_can', function() {
         return current_user_can( 'manage_options' );
@@ -183,7 +183,7 @@ Deactivating leaves stored login timestamps intact, so reactivating preserves hi
 ## Plugin Filter Hooks
 
 **wpll_current_user_can** (*boolean*)
-> Whether the current user can see and sort by the column.
+> Whether the current user can see, sort, and filter by last login, also through AI assistants and other tools.
 > Default: true
 
 

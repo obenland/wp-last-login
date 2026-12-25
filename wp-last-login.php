@@ -481,7 +481,7 @@ function wpll_register_ability() {
 			'meta'                => array(
 				'show_in_rest' => true,
 				'public'       => true,
-				// MCP adapter 0.4.1 ignores the general flag above.
+				// MCP adapter versions before 0.6 ignore the general flag above.
 				'mcp'          => array( 'public' => true ),
 				'annotations'  => array(
 					'readonly'    => true,
