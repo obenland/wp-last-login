@@ -63,29 +63,30 @@ function wpll_user_register( $user_id ) {
 add_action( 'user_register', 'wpll_user_register' );
 
 /**
- * Programmers:
- * To limit this information to certain user roles, add a filter to
- * 'wpll_current_user_can' and check for user permissions, returning
- * true or false!
- *
- * Example:
- *
- * function prefix_wpll_visibility( $bool ) {
- *     return current_user_can( 'manage_options' ); // Only for Admins
- * }
- * add_filter( 'wpll_current_user_can', 'prefix_wpll_visibility' );
- */
-if ( ! apply_filters( 'wpll_current_user_can', true ) ) {
-	return;
-}
-
-/**
  * Adds the last login column to the network admin user list.
  *
  * @param array $cols The default columns.
  * @return array
  */
 function wpll_add_column( $cols ) {
+	/**
+	 * Filters whether the current user can see and sort by last logins.
+	 *
+	 * Callbacks can be added from must-use plugins, plugins, and themes.
+	 *
+	 * Example:
+	 *
+	 * function prefix_wpll_visibility() {
+	 *     return current_user_can( 'manage_options' ); // Only for Admins
+	 * }
+	 * add_filter( 'wpll_current_user_can', 'prefix_wpll_visibility' );
+	 *
+	 * @param bool $can_see Whether the current user can see last logins. Default: true.
+	 */
+	if ( ! apply_filters( 'wpll_current_user_can', true ) ) {
+		return $cols;
+	}
+
 	$cols['wp-last-login'] = __( 'Last Login', 'wp-last-login' );
 
 	return $cols;
@@ -124,14 +125,13 @@ function wpll_manage_users_custom_column( $value, $column_name, $user_id ) {
 		 *
 		 * @param string $format Date format. Default: `date_format` option value.
 		 */
-		$format     = apply_filters( 'wpll_date_format', get_option( 'date_format' ) );
-		$last_login = get_date_from_gmt( gmdate( 'Y-m-d H:i:s', $last_login ), 'U' );
+		$format = apply_filters( 'wpll_date_format', get_option( 'date_format' ) );
 
 		return sprintf(
 			'<time title="%1$s" datetime="%2$s">%3$s</time>',
-			esc_attr( date_i18n( get_option( 'time_format' ), $last_login ) ),
+			esc_attr( wp_date( get_option( 'time_format' ), $last_login ) ),
 			esc_attr( gmdate( 'c', $last_login ) ),
-			esc_html( date_i18n( $format, $last_login ) )
+			esc_html( wp_date( $format, $last_login ) )
 		);
 	}
 
@@ -179,6 +179,11 @@ add_filter( 'manage_users-network_sortable_columns', 'wpll_add_sortable' );
  */
 function wpll_pre_get_users( $user_query ) {
 	if ( isset( $user_query->query_vars['orderby'] ) && 'wp-last-login' === $user_query->query_vars['orderby'] ) {
+		/** This filter is documented in wp-last-login.php */
+		if ( ! apply_filters( 'wpll_current_user_can', true ) ) {
+			return $user_query;
+		}
+
 		/*
 		 * EXISTS OR NOT EXISTS forces a LEFT JOIN against usermeta so users
 		 * without a `wp-last-login` row still appear in the result set. A

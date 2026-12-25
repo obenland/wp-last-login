@@ -57,7 +57,7 @@ Filter `wpll_no_login_output`. It receives the default placeholder markup and th
 
 ### How do I hide the column from non-admin users?
 
-Filter `wpll_current_user_can` and return a capability check. Login tracking still happens — only column visibility is gated:
+Filter `wpll_current_user_can` and return a capability check. Login tracking still happens — only seeing and sorting by the column is gated:
 
     add_filter( 'wpll_current_user_can', function() {
         return current_user_can( 'manage_options' );
@@ -165,7 +165,7 @@ Deactivating leaves stored login timestamps intact, so reactivating preserves hi
 ## Plugin Filter Hooks
 
 **wpll_current_user_can** (*boolean*)
-> Whether the column is supposed to be shown.
+> Whether the current user can see and sort by the column.
 > Default: true
 
 

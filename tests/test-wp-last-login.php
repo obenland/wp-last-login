@@ -187,6 +187,54 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests that the date and tooltip use the site's timezone while `datetime` stays in UTC.
+	 */
+	public function test_manage_users_custom_column_uses_site_timezone() {
+		update_option( 'timezone_string', 'Asia/Tokyo' );
+		update_option( 'date_format', 'Y-m-d' );
+		update_option( 'time_format', 'H:i' );
+
+		$user_id = self::factory()->user->create();
+		update_user_meta( $user_id, 'wp-last-login', 1_700_000_000 );
+
+		$this->assertSame(
+			'<time title="07:13" datetime="2023-11-14T22:13:20+00:00">2023-11-15</time>',
+			wpll_manage_users_custom_column( '', 'wp-last-login', $user_id )
+		);
+	}
+
+	/**
+	 * Tests that a wpll_current_user_can callback added after plugin load gates the column and sorting.
+	 */
+	public function test_current_user_can_filter_applies_after_plugin_load() {
+		$recent = self::factory()->user->create( array( 'user_login' => 'wpll_a_recent' ) );
+		$older  = self::factory()->user->create( array( 'user_login' => 'wpll_b_older' ) );
+		update_user_meta( $recent, 'wp-last-login', 1_700_000_000 );
+		update_user_meta( $older, 'wp-last-login', 1_600_000_000 );
+
+		$query_args = array(
+			'orderby' => 'wp-last-login',
+			'order'   => 'ASC',
+			'fields'  => 'user_login',
+			'include' => array( $recent, $older ),
+		);
+
+		add_filter( 'wpll_current_user_can', '__return_false' );
+
+		try {
+			$columns = apply_filters( 'manage_users_columns', array( 'username' => 'Username' ) );
+			$hidden  = ( new WP_User_Query( $query_args ) )->get_results();
+		} finally {
+			remove_filter( 'wpll_current_user_can', '__return_false' );
+		}
+		$visible = ( new WP_User_Query( $query_args ) )->get_results();
+
+		$this->assertSame( array( 'username' => 'Username' ), $columns );
+		$this->assertSame( array( 'wpll_a_recent', 'wpll_b_older' ), $hidden, 'Without access, users are sorted by login name.' );
+		$this->assertSame( array( 'wpll_b_older', 'wpll_a_recent' ), $visible, 'With access, users are sorted by last login.' );
+	}
+
+	/**
 	 * Tests that wpll_manage_users_custom_column leaves other columns alone.
 	 */
 	public function test_manage_users_custom_column_passes_through() {

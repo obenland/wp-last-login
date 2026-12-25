@@ -42,13 +42,13 @@ Two hooks write the timestamp:
 
 ### Column rendering (conditional)
 
-After the login-capture hooks, the file short-circuits with `apply_filters( 'wpll_current_user_can', true )`. If that filter returns false, none of the column-rendering functions are registered, but login capture still works. This lets site owners gate column visibility by role without disabling tracking.
+All hooks are registered unconditionally. `wpll_add_column` and `wpll_pre_get_users` apply `wpll_current_user_can` when they run, and leave the columns or the query alone if it returns false. Don't move that check back to load time: must-use plugins would call `current_user_can()` before pluggable functions exist, and themes would add their callback too late. Login capture never consults the filter, so site owners can gate visibility by role without disabling tracking.
 
 Column functions are registered on three column filters — `manage_users_columns`, `wpmu_users_columns`, `manage_site-users-network_columns` — plus two sortable filters — `manage_users_sortable_columns` and `manage_users-network_sortable_columns` (note the hyphen; this is the network-admin variant) — and `manage_users_custom_column` for the cell content. Sorting is implemented in `wpll_pre_get_users` by rewriting `orderby` to `meta_value_num` against the `wp-last-login` meta key.
 
 ### Public filters
 
-- `wpll_current_user_can` (bool) — gate column visibility.
+- `wpll_current_user_can` (bool) — gate seeing and sorting by the column. Applied at the point of use, not at load.
 - `wpll_date_format` (string) — override the date format (defaults to the site's `date_format` option).
 
 ## Testing notes
@@ -61,7 +61,7 @@ Column functions are registered on three column filters — `manage_users_column
 ## Conventions
 
 - WordPress Coding Standards (enforced by CI via `phpcs.xml.dist`, which layers `PHPCompatibilityWP` on top of `WordPress`). Yoda conditions, `snake_case`, `wpll_` prefix on every global function.
-- Escape on output (`esc_attr`, `esc_html`, `date_i18n`) — follow the pattern in `wpll_manage_users_custom_column` when adding markup.
+- Escape on output (`esc_attr`, `esc_html`) — follow the pattern in `wpll_manage_users_custom_column` when adding markup.
 - Bump both the `Version:` header in `wp-last-login.php` and `Stable tag:` in `readme.txt` together. Add a matching `== Changelog ==` entry in `readme.txt`, and bump `Tested up to:` when verifying against a new WordPress release. `Requires at least:` (WP) and `Requires PHP:` must match what CI's PHPUnit matrix actually exercises.
 - Supported PHP range: **8.1 – 8.5**, declared in `composer.json` as `">=8.1"` (and `config.platform.php`), in `README.md` as `Requires PHP: 8.1`, pinned via `<config name="testVersion" value="8.1-"/>` in `phpcs.xml.dist`, and exercised by the PHPUnit matrix. Avoid language features newer than 8.1 (no `readonly` classes, no `json_validate()`) — PHPCompatibilityWP will flag them.
 
