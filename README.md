@@ -6,7 +6,7 @@ Donate link: <https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 10
+Stable tag: 11
 License: GPLv2 or later
 License URI: <https://www.gnu.org/licenses/gpl-2.0.html>
 
@@ -85,6 +85,10 @@ Deactivating leaves stored login timestamps intact, so reactivating preserves hi
 
 
 ## Changelog
+
+### 11
+
+* Fixed logins with the Two Factor plugin being recorded after the password was entered. They now count once the second step is done.
 
 ### 10
 
