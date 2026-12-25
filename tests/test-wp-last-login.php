@@ -44,15 +44,13 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that wpll_two_factor_user_authenticated writes a timestamp
-	 * within the call window to user meta. Required because Two Factor
-	 * halts wp_login.
+	 * Tests that confirming a second factor in the Two Factor plugin records the login time.
 	 */
 	public function test_two_factor_user_authenticated_updates_meta() {
 		$user = self::factory()->user->create_and_get();
 
 		$before = time();
-		wpll_two_factor_user_authenticated( $user );
+		do_action( 'two_factor_user_authenticated', $user );
 		$after = time();
 
 		$stored = (int) get_user_meta( $user->ID, 'wp-last-login', true );
@@ -61,24 +59,42 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that wpll_user_register seeds a 0 timestamp so new users
-	 * appear in meta_value_num sorts.
+	 * Tests that registering a user seeds a 0 timestamp.
 	 */
 	public function test_user_register_seeds_zero() {
 		$user_id = self::factory()->user->create();
-		delete_user_meta( $user_id, 'wp-last-login' );
 
-		wpll_user_register( $user_id );
-
-		$this->assertSame( 0, (int) get_user_meta( $user_id, 'wp-last-login', true ) );
+		$this->assertSame( '0', get_user_meta( $user_id, 'wp-last-login', true ) );
 	}
 
 	/**
-	 * Tests that wpll_add_column adds the Last Login column.
+	 * Tests that each user list gets the Last Login column after its own columns.
+	 *
+	 * @dataProvider data_column_filters
+	 *
+	 * @param string $hook Filter for the list's columns.
 	 */
-	public function test_add_column_adds_key() {
-		$cols = wpll_add_column( array( 'username' => 'Username' ) );
-		$this->assertArrayHasKey( 'wp-last-login', $cols );
+	public function test_user_lists_have_column( string $hook ): void {
+		$this->assertSame(
+			array(
+				'username'      => 'Username',
+				'wp-last-login' => 'Last Login',
+			),
+			apply_filters( $hook, array( 'username' => 'Username' ) )
+		);
+	}
+
+	/**
+	 * Data provider for test_user_lists_have_column().
+	 *
+	 * @return array[]
+	 */
+	public function data_column_filters(): array {
+		return array(
+			'site'                          => array( 'manage_users_columns' ),
+			'network'                       => array( 'wpmu_users_columns' ),
+			'one site in the network admin' => array( 'manage_site-users-network_columns' ),
+		);
 	}
 
 	/**
@@ -199,7 +215,7 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 
 		$this->assertSame(
 			'<time title="07:13" datetime="2023-11-14T22:13:20+00:00">2023-11-15</time>',
-			wpll_manage_users_custom_column( '', 'wp-last-login', $user_id )
+			apply_filters( 'manage_users_custom_column', '', 'wp-last-login', $user_id )
 		);
 	}
 
@@ -244,12 +260,16 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that wpll_add_sortable registers the column as sortable.
+	 * Tests that the column is sortable, on a site and in the network admin.
 	 */
-	public function test_add_sortable_registers_column() {
-		$sortable = wpll_add_sortable( array() );
-		$this->assertArrayHasKey( 'wp-last-login', $sortable );
-		$this->assertSame( 'wp-last-login', $sortable['wp-last-login'] );
+	public function test_column_is_sortable(): void {
+		foreach ( array( 'users', 'users-network' ) as $screen_id ) {
+			$this->assertSame(
+				array( 'wp-last-login' => 'wp-last-login' ),
+				apply_filters( "manage_{$screen_id}_sortable_columns", array() ),
+				$screen_id
+			);
+		}
 	}
 
 	/**
@@ -561,17 +581,10 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that wpll_load_textdomain points WordPress at the plugin's
-	 * `lang/` subdirectory for translations. Catches a typo in the path
-	 * argument to load_plugin_textdomain (the only mistake the function
-	 * is plausibly going to introduce). The custom path is on a
-	 * protected property; reflection is the only public-API-free way
-	 * to read it back across WP versions.
+	 * Tests that translations load from `lang/`. The path is set on init, and only reflection can read it.
 	 */
 	public function test_load_textdomain_registers_path() {
 		global $wp_textdomain_registry;
-
-		wpll_load_textdomain();
 
 		$prop = new ReflectionProperty( $wp_textdomain_registry, 'custom_paths' );
 		$prop->setAccessible( true );
@@ -585,17 +598,13 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests the exact CSS string emitted by wpll_column_style. The exact
-	 * width is part of the contract — a regression that tweaks `14%` to
-	 * something that breaks the layout in a CI run wouldn't be caught by
-	 * a substring match.
+	 * Tests the exact CSS, including the width, on both kinds of user list screens.
 	 */
 	public function test_column_style_outputs_css() {
-		ob_start();
-		wpll_column_style();
-		$output = ob_get_clean();
+		$css = '<style>.column-wp-last-login { width: 14%; }</style>';
 
-		$this->assertSame( '<style>.column-wp-last-login { width: 14%; }</style>', $output );
+		$this->assertSame( $css, get_echo( 'do_action', array( 'admin_print_styles-users.php' ) ) );
+		$this->assertSame( $css, get_echo( 'do_action', array( 'admin_print_styles-site-users.php' ) ) );
 	}
 
 	/**

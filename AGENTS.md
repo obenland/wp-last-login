@@ -18,15 +18,17 @@ Local development runs inside `@wordpress/env` (Docker). Node and Composer are r
 - `npm run format` — `wp-scripts format` (Prettier) over tracked files, honoring `.prettierignore`.
 - `npm run test-php` — runs PHPUnit against single-site WordPress. The plugin is mounted at a fixed path, so this also works from a worktree with another directory name.
 - `npm run test-php-multisite` — same, multisite. `phpunit.yml` doesn't run it; on pull requests only the coverage job does.
-- `npm run test-e2e` — runs the Playwright specs in `tests/e2e/specs/` against the development site on port 8888 (set in `playwright.config.js`). Tests seed data by shelling out to `npx wp-env run cli wp …` (see `last-login-sort.test.js`).
+- `npm run test-php-coverage` — runs both and fails unless together they cover every line of the plugin, including those that run while WordPress loads it. It needs Xdebug: `npm run start:tests -- --xdebug=coverage`.
+- `npm run test-e2e` — runs the Playwright specs in `tests/e2e/specs/` against the development site on port 8888. The first run downloads the browsers.
+- `npm run start:multisite` and `npm run test-e2e-multisite` — the same for the specs in `tests/e2e/multisite/`, against a network on port 8890 from `.wp-env.multisite.json`.
 - Need to run tests against a specific combination? Set `WP_ENV_PHP_VERSION` and `WP_ENV_CORE` before starting either site (see `.github/workflows/phpunit.yml` for the exact env shape).
 
 CI lives in `.github/workflows/`:
 
 - `wpcs.yml` — PHPCS (PHP 8.3, `phpcs.xml.dist`) + markdownlint + package.json lint (`npm run lint:md` / `lint:pkg-json`). markdownlint wants a heading at the top of every file, which is why `CLAUDE.md` has one.
 - `phpunit.yml` — three-row matrix: **PHP 8.1 / WP 6.5** (floor), **PHP 8.3 / WP latest**, **PHP 8.5 / WP trunk** (canary). The floor row cannot go below PHP 8.1: `wordpress:php7.4` and `wordpress:php8.0` are Debian 11 images, and wp-env's `apt-get install $PHPIZE_DEPS` now 404s against the archived bullseye pool.
-- `phpunit-coverage.yml` — single-site and multisite PHPUnit on pull requests, with a coverage comment.
-- `playwright.yml` — e2e tests (PHP 8.3 / WP latest).
+- `phpunit-coverage.yml` — single-site and multisite PHPUnit on pull requests, with a coverage comment. Fails below 100%.
+- `playwright.yml` — e2e tests on a single site and a network (PHP 8.3 / WP latest).
 - `update-tested-up-to.yml` — weekly; tests against a new WordPress version, then bumps `Tested up to:` and merges the PR. The merge starts `push-asset-readme-update.yml`, which sends the new value to WordPress.org.
 
 ## Architecture
@@ -73,7 +75,10 @@ The day options must never include users without a recorded login (`0` or no met
 - `tests/bootstrap.php` loads the plugin via `muplugins_loaded` and resolves the WP test library from (in order) `WP_TESTS_DIR`, `WP_DEVELOP_DIR`, a sibling `../../../../tests/phpunit` path, or `/tmp/wordpress-tests-lib`. Under `npm run test-php` the wp-env container provides the test library, not Composer.
 - Tests extend `WP_UnitTestCase`. Creating a user via the factory triggers `user_register`, which seeds `wp-last-login = 0` — rely on that rather than inserting meta manually when testing the "never logged in" path.
 - When asserting "meta was set to now," sample `time()` before and after the call and assert the stored value is within the window, not an exact value (see `test_wp_login_updates_meta`). `time()` can advance mid-test.
-- `phpunit.xml` scopes coverage to `./` excluding `tests/`, `vendor/`, `node_modules/` — so `uninstall.php` and the login, column, and filter code paths are all measured.
+- `phpunit.xml` scopes coverage to `./` excluding `tests/`, `vendor/`, `node_modules/` — so `uninstall.php` and the login, column, and filter code paths are all measured. `tests/bootstrap.php` measures what runs while WordPress loads the plugin, and `tests/direct-access.php` the guard against opening the plugin file directly.
+- Each feature has an e2e test; add one with every new feature. The helpers in `tests/e2e/utils.js` replace **all** users on the site other than `admin`.
+- The e2e site has a pinned version of the Two Factor plugin and `tests/e2e/plugins/wp-last-login-customizations`, which holds the filter examples from the readme's FAQ. Both are inactive outside of the tests that need them.
+- Never delete the plugin on a wp-env site, not even in a test: its folder there is this repository.
 
 ## Conventions
 

@@ -35,7 +35,7 @@ jobs:
                       wp: 'latest'
         env:
             WP_ENV_PHP_VERSION: ${{ matrix.php }}
-            WP_ENV_CORE: ${{ matrix.wp == 'trunk' && 'WordPress/WordPress' || format( 'https://wordpress.org/wordpress-{0}.zip', matrix.wp ) }}
+            WP_ENV_CORE: ${{ matrix.wp == 'trunk' && 'WordPress/WordPress#master' || format( 'https://wordpress.org/wordpress-{0}.zip', matrix.wp ) }}
         steps:
             - uses: actions/checkout@v7
 
@@ -68,10 +68,18 @@ jobs:
             - name: Start WordPress
               run: npm run wp-env start
 
+            - name: Start multisite WordPress
+              run: npm run start:multisite
+
             - name: Run Playwright tests
               env:
                   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
               run: npm run test-e2e
+
+            - name: Run Playwright tests on multisite
+              env:
+                  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+              run: npm run test-e2e-multisite
 
             - name: Upload artifacts on failure
               if: failure()

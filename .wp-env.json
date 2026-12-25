@@ -3,7 +3,9 @@
 	"phpVersion": "8.3",
 	"testsEnvironment": false,
 	"mappings": {
-		"wp-content/plugins/wp-last-login": "."
+		"wp-content/plugins/wp-last-login": ".",
+		"wp-content/plugins/wp-last-login-customizations": "./tests/e2e/plugins/wp-last-login-customizations",
+		"wp-content/plugins/two-factor": "https://downloads.wordpress.org/plugin/two-factor.0.17.0.zip"
 	},
 	"lifecycleScripts": {
 		"afterStart": "npx wp-env run cli wp plugin activate wp-last-login"

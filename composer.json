@@ -14,9 +14,10 @@
 		"test": "phpunit -c phpunit.xml",
 		"test-multisite": "WP_MULTISITE=1 phpunit -c phpunit.xml",
 		"test-coverage": [
-			"XDEBUG_MODE=coverage phpunit -c phpunit.xml --coverage-php=/tmp/cov-single.cov --colors=never",
-			"WP_MULTISITE=1 XDEBUG_MODE=coverage phpunit -c phpunit.xml --coverage-php=/tmp/cov-multi.cov --colors=never",
-			"php tests/merge-coverage.php /tmp/cov-single.cov /tmp/cov-multi.cov coverage.xml"
+			"BOOTSTRAP_COVERAGE=/tmp/cov-single-load.cov XDEBUG_MODE=coverage phpunit -c phpunit.xml --coverage-php=/tmp/cov-single.cov --colors=never",
+			"BOOTSTRAP_COVERAGE=/tmp/cov-multi-load.cov WP_MULTISITE=1 XDEBUG_MODE=coverage phpunit -c phpunit.xml --coverage-php=/tmp/cov-multi.cov --colors=never",
+			"XDEBUG_MODE=coverage php tests/direct-access.php /tmp/cov-direct.cov",
+			"php tests/merge-coverage.php coverage.xml /tmp/cov-direct.cov /tmp/cov-single-load.cov /tmp/cov-single.cov /tmp/cov-multi-load.cov /tmp/cov-multi.cov"
 		]
 	},
 	"config": {
