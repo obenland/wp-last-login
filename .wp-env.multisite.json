@@ -5,7 +5,8 @@
 	"multisite": true,
 	"testsEnvironment": false,
 	"mappings": {
-		"wp-content/plugins/wp-last-login": "."
+		"wp-content/plugins/wp-last-login": ".",
+		"wp-content/plugins/two-factor": "https://downloads.wordpress.org/plugin/two-factor.0.17.0.zip"
 	},
 	"lifecycleScripts": {
 		"afterStart": "npx wp-env --config=.wp-env.multisite.json run cli wp plugin activate wp-last-login --network"

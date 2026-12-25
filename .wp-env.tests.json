@@ -4,7 +4,8 @@
 	"port": 8889,
 	"testsEnvironment": false,
 	"mappings": {
-		"wp-content/plugins/wp-last-login": "."
+		"wp-content/plugins/wp-last-login": ".",
+		"wp-content/plugins/two-factor": "https://downloads.wordpress.org/plugin/two-factor.0.17.0.zip"
 	},
 	"config": {
 		"WP_DEBUG": true,
