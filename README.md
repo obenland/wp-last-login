@@ -19,6 +19,7 @@ Adds a sortable "Last Login" column to the Users screen — spot inactive accoun
 ### Features
 
 * Sortable "Last Login" column on the Users screen, including the network admin user list on multisite.
+* Filter users by how long ago they last logged in, or by having no recorded login.
 * Hover any date to reveal the exact login time.
 * Captures logins via the standard `wp_login` action, so it works with any login flow that triggers it — including the [Two Factor](https://wordpress.org/plugins/two-factor/) plugin, WooCommerce, BuddyBoss, and most social-login plugins.
 * Users without a recorded login show a neutral em-dash (—) — never a misleading "never" — and still sort correctly when ordered by last login.
@@ -38,6 +39,12 @@ Adds a sortable "Last Login" column to the Users screen — spot inactive accoun
 ### Why does the column show an em-dash (—) for all my users?
 
 The plugin records a login when a user signs in *after* it's been activated. WordPress doesn't store historical login data, so existing accounts will start populating their "Last Login" the next time each user logs in. Hovering the dash shows a tooltip explaining the same.
+
+### How do I find inactive users?
+
+Pick an option from the “Any last login” menu above the list on the Users screen and click “Filter”. On the network admin’s user lists, the same options are links above the list. You can combine the filter with a role, a search, and sorting.
+
+“Last login 90+ days ago” lists users whose most recent login is at least 90 days old. It leaves out users without a recorded login, because they may have logged in before the plugin was activated. To see those, choose “No recorded login”.
 
 ### How do I change the date format or show the time?
 
@@ -78,6 +85,10 @@ Deactivating leaves stored login timestamps intact, so reactivating preserves hi
 
 
 ## Changelog
+
+### 10
+
+* Added a filter to the Users screen for users who haven’t logged in for 30, 90, 180, or 365 days, and for users without a recorded login. See <https://wordpress.org/support/topic/filtering-users-after-last-login/>
 
 ### 9
 
