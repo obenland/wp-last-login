@@ -10,35 +10,61 @@ const { expect } = require( '@wordpress/e2e-test-utils-playwright' );
 
 const PASSWORD = 'Correct-Horse-Battery-Staple-1';
 
+/** Container that runs WP-CLI, once it is known. */
+let container = '';
+
 /**
  * Runs PHP on the test site.
  *
+ * Talks to the container directly, because `wp-env run` takes more than twice as long.
+ *
  * @param {string} code PHP code.
- * @return {string} Its output.
  */
 function php( code ) {
-	return execFileSync(
+	container ||= execFileSync(
 		'wp-env',
 		[
 			'run',
 			'cli',
 			`--config=${ process.env.E2E_WP_ENV_CONFIG || '.wp-env.json' }`,
-			...[ 'wp', 'eval', code.replace( /\s+/g, ' ' ) ],
+			'hostname',
 		],
-		{ encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'inherit' ] }
+		{ encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'pipe' ] }
 	).trim();
+
+	execFileSync( 'docker', [ 'exec', container, 'wp', 'eval', code ], {
+		stdio: [ 'ignore', 'ignore', 'inherit' ],
+	} );
 }
 
 /**
- * Replaces all users other than the admin.
+ * Prepares the test site: replaces all users other than the admin, and undoes what tests change.
  *
- * @param {Object} users Roles and days since the last login by username. Without days, a user
- *                       has no recorded login. With `null`, not even the default for new users.
+ * Does everything in one command, because starting WP-CLI is what takes time.
+ *
+ * @param {Object} users     Settings by username: `role`, and the last login as a date (`lastLogin`)
+ *                           or in `days` ago. Without either, a user has no recorded login. With
+ *                           `days: null`, not even the default for new users. With `secondStep`,
+ *                           the Two Factor plugin is active and asks the user for a second step,
+ *                           which only takes a click.
+ * @param {string} [code=''] PHP code for anything else that a test needs. Runs last.
  */
-function setUsers( users ) {
+function setUpSite( users, code = '' ) {
 	php( `
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		require_once ABSPATH . 'wp-admin/includes/ms.php';
+
+		activate_plugin( 'wp-last-login/wp-last-login.php', '', is_multisite() );
+		deactivate_plugins( array(
+			'two-factor/two-factor.php',
+			'wp-last-login-customizations/wp-last-login-customizations.php',
+		) );
+		update_option( 'timezone_string', '' );
+		update_option( 'date_format', 'F j, Y' );
+		update_option( 'time_format', 'g:i a' );
+		delete_user_meta( get_user_by( 'login', 'admin' )->ID, 'locale' );
+
 		foreach ( get_users( array( 'blog_id' => 0, 'login__not_in' => array( 'admin' ) ) ) as $user ) {
 			is_multisite() ? wpmu_delete_user( $user->ID ) : wp_delete_user( $user->ID );
 		}
@@ -49,25 +75,21 @@ function setUsers( users ) {
 				'user_pass'  => '${ PASSWORD }',
 				'role'       => $user['role'],
 			) );
-			if ( isset( $user['days'] ) ) {
+			if ( isset( $user['lastLogin'] ) ) {
+				update_user_meta( $id, 'wp-last-login', strtotime( $user['lastLogin'] ) );
+			} elseif ( isset( $user['days'] ) ) {
 				update_user_meta( $id, 'wp-last-login', time() - $user['days'] * DAY_IN_SECONDS );
 			} elseif ( array_key_exists( 'days', $user ) ) {
 				delete_user_meta( $id, 'wp-last-login' );
 			}
+			if ( isset( $user['secondStep'] ) ) {
+				activate_plugin( 'two-factor/two-factor.php' );
+				update_user_meta( $id, '_two_factor_enabled_providers', array( 'Two_Factor_Dummy' ) );
+				update_user_meta( $id, '_two_factor_provider', 'Two_Factor_Dummy' );
+			}
 		}
-	` );
-}
 
-/**
- * Makes the Two Factor plugin ask a user for a second step, which only takes a click.
- *
- * @param {string} username Username.
- */
-function requireSecondStep( username ) {
-	php( `
-		$user_id = get_user_by( 'login', '${ username }' )->ID;
-		update_user_meta( $user_id, '_two_factor_enabled_providers', array( 'Two_Factor_Dummy' ) );
-		update_user_meta( $user_id, '_two_factor_provider', 'Two_Factor_Dummy' );
+		${ code }
 	` );
 }
 
@@ -163,9 +185,7 @@ async function expectRecentLogin( page, username ) {
 }
 
 module.exports = {
-	php,
-	setUsers,
-	requireSecondStep,
+	setUpSite,
 	logIn,
 	getRow,
 	getDash,

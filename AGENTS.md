@@ -28,7 +28,7 @@ CI lives in `.github/workflows/`:
 - `wpcs.yml` — PHPCS (PHP 8.3, `phpcs.xml.dist`) + markdownlint + package.json lint (`npm run lint:md` / `lint:pkg-json`). markdownlint wants a heading at the top of every file, which is why `CLAUDE.md` has one.
 - `phpunit.yml` — three-row matrix: **PHP 8.1 / WP 6.5** (floor), **PHP 8.3 / WP latest**, **PHP 8.5 / WP trunk** (canary). The floor row cannot go below PHP 8.1: `wordpress:php7.4` and `wordpress:php8.0` are Debian 11 images, and wp-env's `apt-get install $PHPIZE_DEPS` now 404s against the archived bullseye pool.
 - `phpunit-coverage.yml` — single-site and multisite PHPUnit on pull requests, with a coverage comment. Fails below 100%.
-- `playwright.yml` — e2e tests on a single site and a network (PHP 8.3 / WP latest).
+- `playwright.yml` — e2e tests on a single site and a network at the same time (PHP 8.3 / WP latest).
 - `update-tested-up-to.yml` — weekly; tests against a new WordPress version, then bumps `Tested up to:` and merges the PR. The merge starts `push-asset-readme-update.yml`, which sends the new value to WordPress.org.
 
 The jobs in the first four files are required checks on `trunk`. Don’t add `paths:` or `paths-ignore:` filters under `pull_request` there: a required check that never reports blocks the PR.
@@ -83,7 +83,8 @@ The day options must never include users without a recorded login (`0` or no met
 - All three wp-env sites have the same pinned version of the real Two Factor plugin, inactive outside of the tests that need it. In PHPUnit, don’t run the `wp_login` action for a user with a second step: Two Factor ends the process.
 - When asserting "meta was set to now," sample `time()` before and after the call and assert the stored value is within the window, not an exact value (see `test_wp_login_updates_meta`). `time()` can advance mid-test.
 - `phpunit.xml` scopes coverage to `./` excluding `tests/`, `vendor/`, `node_modules/` — so `uninstall.php` and the login, column, and filter code paths are all measured. `tests/bootstrap.php` measures what runs while WordPress loads the plugin, and `tests/direct-access.php` the guard against opening the plugin file directly.
-- Each feature has an e2e test; add one with every new feature. The helpers in `tests/e2e/utils.js` replace **all** users on the site other than `admin`.
+- Each feature has an e2e test; add one with every new feature. Each test, or group of tests that only read, starts with one call of `setUpSite()` from `tests/e2e/utils.js`. It replaces **all** users other than `admin` and undoes what other tests changed, so tests don’t clean up after themselves. When a test changes something new on the site, undo it there. Put everything a test needs into that one call: each command takes about half a second.
+- Both e2e suites can run at the same time, each against its own site, like in CI. Within a suite, tests run one after the other, because they share the site’s users.
 - The single-site e2e site has `tests/e2e/plugins/wp-last-login-customizations`, which holds the filter examples from the readme's FAQ. It is inactive outside of the tests that need it.
 - Never delete the plugin on a wp-env site, not even in a test: its folder there is this repository.
 

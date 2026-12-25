@@ -6,7 +6,7 @@ const { test, expect } = require( '@wordpress/e2e-test-utils-playwright' );
 /**
  * Internal dependencies
  */
-const { setUsers, getUsernames, sortByLastLogin } = require( '../utils' );
+const { setUpSite, getUsernames, sortByLastLogin } = require( '../utils' );
 
 /**
  * Filters the Users screen by last login.
@@ -21,14 +21,10 @@ async function filterByLastLogin( page, option ) {
 }
 
 test.describe( 'Users › filter by last login', () => {
-	test.afterEach( () => {
-		setUsers( {} );
-	} );
-
 	test( 'lists users by how long ago they logged in, or without a recorded login', async ( {
 		page,
 	} ) => {
-		setUsers( {
+		setUpSite( {
 			wpll_001d: { role: 'subscriber', days: 1 },
 			wpll_045d: { role: 'subscriber', days: 45 },
 			wpll_100d: { role: 'subscriber', days: 100 },
@@ -63,7 +59,7 @@ test.describe( 'Users › filter by last login', () => {
 	} );
 
 	test( 'combines with a role, a search, and sorting', async ( { page } ) => {
-		setUsers( {
+		setUpSite( {
 			wpll_x_older: { role: 'editor', days: 400 },
 			wpll_x_old: { role: 'editor', days: 100 },
 			wpll_x_recent: { role: 'editor', days: 1 },
@@ -87,7 +83,7 @@ test.describe( 'Users › filter by last login', () => {
 	test( 'the button doesn’t run a selected bulk action', async ( {
 		page,
 	} ) => {
-		setUsers( { wpll_subscriber: { role: 'subscriber' } } );
+		setUpSite( { wpll_subscriber: { role: 'subscriber' } } );
 
 		await page.goto( '/wp-admin/users.php' );
 		await page

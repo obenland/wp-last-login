@@ -145,29 +145,17 @@ jobs:
                   node-version-file: '.nvmrc'
                   cache: npm
 
-            - name: Cache Playwright browsers
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-              id: playwright-cache
-              with:
-                  path: ~/.cache/ms-playwright
-                  key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-
             - name: npm install
-              env:
-                  # See playwright.yml: skip the postinstall browser
-                  # download so the cache restore above isn't redundant.
-                  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
               run: npm ci
 
-            - name: Install Playwright browsers
-              if: steps.playwright-cache.outputs.cache-hit != 'true'
-              run: npx playwright install --with-deps chromium
-
-            - name: Start WordPress (latest stable)
-              run: npm run start
-
-            - name: Start multisite WordPress (latest stable)
-              run: npm run start:multisite
+            - name: Start both WordPress sites (latest stable) and install the browser
+              # The runner has the system packages that the browser needs.
+              run: |
+                  node_modules/.bin/playwright install --only-shell chromium & browser=$!
+                  npm run start:multisite & multisite=$!
+                  npm run start
+                  wait $browser
+                  wait $multisite
 
             - name: Check that WordPress ${{ needs.check.outputs.version }} is installed
               shell: bash
@@ -182,15 +170,14 @@ jobs:
                   echo "Installed: $installed"
                   [[ "$installed" == "$VERSION" || "$installed" == "$VERSION".* ]]
 
-            - name: Run e2e tests against latest WordPress
+            - name: Run e2e tests on a single site and a network against latest WordPress
               env:
                   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-              run: npm run test-e2e
-
-            - name: Run e2e tests on multisite against latest WordPress
-              env:
-                  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-              run: npm run test-e2e-multisite
+              run: |
+                  npm run test-e2e-multisite & multisite=$!
+                  npm run test-e2e || status=$?
+                  wait $multisite || status=$?
+                  exit "${status:-0}"
 
             - name: Upload Playwright artifacts on failure
               if: failure()

@@ -15,6 +15,7 @@ const baseConfig = require( '@wordpress/scripts/config/playwright.config' );
 module.exports = {
 	...baseConfig,
 	retries: 0,
+	globalTeardown: require.resolve( './tests/e2e/global-teardown.js' ),
 	testDir: path.resolve( __dirname, 'tests/e2e/specs' ),
 	use: {
 		...baseConfig.use,

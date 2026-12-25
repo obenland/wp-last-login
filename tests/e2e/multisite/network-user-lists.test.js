@@ -7,7 +7,7 @@ const { test, expect } = require( '@wordpress/e2e-test-utils-playwright' );
  * Internal dependencies
  */
 const {
-	setUsers,
+	setUpSite,
 	getRow,
 	getDash,
 	getUsernames,
@@ -15,18 +15,14 @@ const {
 } = require( '../utils' );
 
 test.describe( 'Network Admin › user lists', () => {
-	test.beforeEach( () => {
-		setUsers( {
+	test.beforeAll( () => {
+		setUpSite( {
 			wpll_x_older: { role: 'editor', days: 400 },
 			wpll_x_recent: { role: 'editor', days: 1 },
 			wpll_y_old: { role: 'editor', days: 100 },
 			wpll_y_zero: { role: 'subscriber' },
 			wpll_z_no_meta: { role: 'subscriber', days: null },
 		} );
-	} );
-
-	test.afterEach( () => {
-		setUsers( {} );
 	} );
 
 	test( 'the network’s users can be sorted by last login', async ( {
