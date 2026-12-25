@@ -389,43 +389,43 @@ function wpll_register_ability() {
 	wp_register_ability(
 		'wp-last-login/get-users',
 		array(
-			'label'               => __( 'Get users by last login', 'wp-last-login' ),
-			'description'         => __( 'Lists users with the time of their last login, for example to find accounts nobody has used for months. Users without a recorded login are listed separately, because they may have logged in before the plugin was activated.', 'wp-last-login' ),
+			'label'               => 'Get users by last login',
+			'description'         => 'Lists users with the time of their last login, for example to find accounts nobody has used for months. Users without a recorded login are listed separately, because they may have logged in before the plugin was activated.',
 			'category'            => 'user',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
 					'inactive_days' => array(
 						'type'        => 'integer',
-						'description' => __( 'Only list users whose last login is at least this many days ago.', 'wp-last-login' ),
+						'description' => 'Only list users whose last login is at least this many days ago.',
 						'minimum'     => 0,
 						'default'     => 0,
 					),
 					'without_login' => array(
 						'type'        => 'boolean',
-						'description' => __( 'List the users without a recorded login instead, sorted by username. Ignores inactive_days and order.', 'wp-last-login' ),
+						'description' => 'List the users without a recorded login instead, sorted by username. Ignores inactive_days and order.',
 						'default'     => false,
 					),
 					'network'       => array(
 						'type'        => 'boolean',
-						'description' => __( 'List the users of the entire multisite network instead of those of the current site.', 'wp-last-login' ),
+						'description' => 'List the users of the entire multisite network instead of those of the current site.',
 						'default'     => false,
 					),
 					'order'         => array(
 						'type'        => 'string',
-						'description' => __( 'Whether the oldest (asc) or the most recent login (desc) comes first.', 'wp-last-login' ),
+						'description' => 'Whether the oldest (asc) or the most recent login (desc) comes first.',
 						'enum'        => array( 'asc', 'desc' ),
 						'default'     => 'desc',
 					),
 					'page'          => array(
 						'type'        => 'integer',
-						'description' => __( 'The page of results to return.', 'wp-last-login' ),
+						'description' => 'The page of results to return.',
 						'minimum'     => 1,
 						'default'     => 1,
 					),
 					'per_page'      => array(
 						'type'        => 'integer',
-						'description' => __( 'The number of users per page.', 'wp-last-login' ),
+						'description' => 'The number of users per page.',
 						'minimum'     => 1,
 						'maximum'     => 100,
 						'default'     => 20,
@@ -439,35 +439,35 @@ function wpll_register_ability() {
 				'properties' => array(
 					'total' => array(
 						'type'        => 'integer',
-						'description' => __( 'The number of matching users on all pages.', 'wp-last-login' ),
+						'description' => 'The number of matching users on all pages.',
 					),
 					'users' => array(
 						'type'        => 'array',
-						'description' => __( 'The matching users on this page.', 'wp-last-login' ),
+						'description' => 'The matching users on this page.',
 						'items'       => array(
 							'type'       => 'object',
 							'properties' => array(
 								'user_id'      => array(
 									'type'        => 'integer',
-									'description' => __( 'The ID of the user.', 'wp-last-login' ),
+									'description' => 'The ID of the user.',
 								),
 								'username'     => array(
 									'type'        => 'string',
-									'description' => __( 'The name the user logs in with.', 'wp-last-login' ),
+									'description' => 'The name the user logs in with.',
 								),
 								'display_name' => array(
 									'type'        => 'string',
-									'description' => __( 'The name shown for the user.', 'wp-last-login' ),
+									'description' => 'The name shown for the user.',
 								),
 								'roles'        => array(
 									'type'        => 'array',
-									'description' => __( 'The roles of the user on the current site.', 'wp-last-login' ),
+									'description' => 'The roles of the user on the current site.',
 									'items'       => array( 'type' => 'string' ),
 								),
 								'last_login'   => array(
 									'type'        => array( 'string', 'null' ),
 									'format'      => 'date-time',
-									'description' => __( 'When the user last logged in, or null if no login was recorded.', 'wp-last-login' ),
+									'description' => 'When the user last logged in, or null if no login was recorded.',
 								),
 							),
 							'required'   => array( 'user_id', 'username', 'display_name', 'roles', 'last_login' ),
