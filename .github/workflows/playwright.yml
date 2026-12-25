@@ -44,41 +44,26 @@ jobs:
                   node-version-file: '.nvmrc'
                   cache: npm
 
-            - name: Cache Playwright browsers
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-              id: playwright-cache
-              with:
-                  path: ~/.cache/ms-playwright
-                  key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-
             - name: npm install
-              env:
-                  # Playwright (transitive of @wordpress/scripts) downloads
-                  # browsers in its postinstall otherwise, which would race
-                  # the cache restore above and force a fresh download even
-                  # on cache hits.
-                  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
               run: npm ci
 
-            - name: Install Playwright browsers
-              if: steps.playwright-cache.outputs.cache-hit != 'true'
-              run: npx playwright install --with-deps chromium
+            - name: Start both WordPress sites and install the browser
+              # The runner has the system packages that the browser needs.
+              run: |
+                  node_modules/.bin/playwright install --only-shell chromium & browser=$!
+                  npm run start:multisite & multisite=$!
+                  npm run start
+                  wait $browser
+                  wait $multisite
 
-            - name: Start WordPress
-              run: npm run wp-env start
-
-            - name: Start multisite WordPress
-              run: npm run start:multisite
-
-            - name: Run Playwright tests
+            - name: Run Playwright tests on a single site and a network
               env:
                   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-              run: npm run test-e2e
-
-            - name: Run Playwright tests on multisite
-              env:
-                  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-              run: npm run test-e2e-multisite
+              run: |
+                  npm run test-e2e-multisite & multisite=$!
+                  npm run test-e2e || status=$?
+                  wait $multisite || status=$?
+                  exit "${status:-0}"
 
             - name: Upload artifacts on failure
               if: failure()
