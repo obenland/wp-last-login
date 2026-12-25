@@ -59,6 +59,27 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests that with the Two Factor plugin active, a correct password only
+	 * counts as a login for users who don't have to confirm it with a second
+	 * step. Others may never finish that step.
+	 */
+	public function test_password_is_no_login_while_two_factor_asks_for_second_step(): void {
+		require_once WP_PLUGIN_DIR . '/two-factor/two-factor.php';
+
+		$without = self::factory()->user->create_and_get();
+		$with    = self::factory()->user->create_and_get();
+		update_user_meta( $with->ID, '_two_factor_enabled_providers', array( 'Two_Factor_Email' ) );
+
+		$before = time();
+		do_action( 'wp_login', $without->user_login, $without );
+		// Not through the action, because Two Factor ends the request there to show its form.
+		wpll_wp_login( $with->user_login );
+
+		$this->assertGreaterThanOrEqual( $before, (int) get_user_meta( $without->ID, 'wp-last-login', true ) );
+		$this->assertSame( '0', get_user_meta( $with->ID, 'wp-last-login', true ) );
+	}
+
+	/**
 	 * Tests that registering a user seeds a 0 timestamp.
 	 */
 	public function test_user_register_seeds_zero() {

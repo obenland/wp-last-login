@@ -59,6 +59,19 @@ function setUsers( users ) {
 }
 
 /**
+ * Makes the Two Factor plugin ask a user for a second step, which only takes a click.
+ *
+ * @param {string} username Username.
+ */
+function requireSecondStep( username ) {
+	php( `
+		$user_id = get_user_by( 'login', '${ username }' )->ID;
+		update_user_meta( $user_id, '_two_factor_enabled_providers', array( 'Two_Factor_Dummy' ) );
+		update_user_meta( $user_id, '_two_factor_provider', 'Two_Factor_Dummy' );
+	` );
+}
+
+/**
  * Submits the login form in a new browser session.
  *
  * @param {import('@playwright/test').Browser} browser  Browser.
@@ -152,6 +165,7 @@ async function expectRecentLogin( page, username ) {
 module.exports = {
 	php,
 	setUsers,
+	requireSecondStep,
 	logIn,
 	getRow,
 	getDash,
