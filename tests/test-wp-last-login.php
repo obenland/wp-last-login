@@ -407,7 +407,8 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 
 	/**
 	 * Tests that the filter for users without a recorded login finds both a
-	 * stored 0 and a missing meta row.
+	 * stored 0 and a missing meta row, and sorts them by username when asked
+	 * for last login, because they all tie on that.
 	 */
 	public function test_login_filter_lists_users_without_recorded_login(): void {
 		$logged_in = self::factory()->user->create();
@@ -422,11 +423,12 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 			'users_list_table_query_args',
 			array(
 				'include' => array( $logged_in, $zero, $no_meta ),
-				'orderby' => 'ID',
+				'orderby' => 'wp-last-login',
+				'order'   => 'DESC',
 				'fields'  => 'ID',
 			)
 		);
-		$this->assertSame( array( $zero, $no_meta ), array_map( 'intval', ( new WP_User_Query( $args ) )->get_results() ) );
+		$this->assertSame( array( $no_meta, $zero ), array_map( 'intval', ( new WP_User_Query( $args ) )->get_results() ) );
 	}
 
 	/**

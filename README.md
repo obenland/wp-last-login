@@ -42,7 +42,7 @@ The plugin records a login when a user signs in *after* it's been activated. Wor
 
 ### How do I find inactive users?
 
-Pick an option from the “Any last login” menu above the list on the Users screen and click “Filter”. On the network admin’s user lists, the same options are links above the list. You can combine the filter with a role, a search, and sorting.
+Pick an option from the “Any last login” menu above the list on the Users screen and click “Filter”. On the network admin’s user lists, the same options are links above the list. You can combine the filter with a role, a search, and sorting. In the network admin, search first and then pick the filter, because a new search clears it.
 
 “Last login 90+ days ago” lists users whose most recent login is at least 90 days old. It leaves out users without a recorded login, because they may have logged in before the plugin was activated. To see those, choose “No recorded login”.
 

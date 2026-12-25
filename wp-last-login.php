@@ -345,6 +345,11 @@ function wpll_filter_users_by_last_login( $args ) {
 				'type'  => 'NUMERIC',
 			),
 		);
+
+		// These users all tie on last login, and sorting by it would multiply the joined meta rows.
+		if ( isset( $args['orderby'] ) && 'wp-last-login' === $args['orderby'] ) {
+			$args['orderby'] = 'login';
+		}
 	} else {
 		// Starts at 1, because 0 means that no login was recorded.
 		$clause = array(

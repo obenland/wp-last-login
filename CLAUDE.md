@@ -52,6 +52,8 @@ Column functions are registered on three column filters — `manage_users_column
 
 The controls differ because core's screens do: `users.php` wraps the list in a GET form, so it gets a dropdown (`manage_users_extra_tablenav`). The network admin's lists submit via POST and drop query args, and the network Users screen has no table nav hook, so they get links (`views_users-network`, `views_site-users-network`).
 
+Combined with `none`, sorting by last login becomes sorting by username. Everyone listed ties on last login, and the filter's and the sort's meta clauses together would join every user's meta rows with each other.
+
 The day options must never include users without a recorded login (`0` or no meta row). We don't know whether those users are inactive.
 
 ### Public filters
