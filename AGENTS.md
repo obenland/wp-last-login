@@ -70,6 +70,10 @@ Combined with `none`, sorting by last login becomes sorting by username. Everyon
 
 The day options must never include users without a recorded login (`0` or no meta row). We don't know whether those users are inactive.
 
+### Ability
+
+`wpll_register_ability` registers `wp-last-login/get-users` with the Abilities API (WordPress 6.9), which AI assistants reach through the MCP adapter. It needs the `public` meta flag for that, and the same flag under `mcp` for adapter versions before 0.6; `show_in_rest` alone isn’t enough. Users with and without a recorded login are never mixed in one result, so sorting only ever sees real timestamps. `wpll_current_user_can` applies here, too.
+
 ### Public filters
 
 - `wpll_current_user_can` (bool) — gate seeing, sorting, and filtering by last login. Applied at the point of use, not at load.

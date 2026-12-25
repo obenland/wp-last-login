@@ -22,6 +22,7 @@ Adds a sortable "Last Login" column to the Users screen — spot inactive accoun
 * Filter users by how long ago they last logged in, or by having no recorded login.
 * Hover any date to reveal the exact login time.
 * Captures logins via the standard `wp_login` action, so it works with any login flow that triggers it — including the [Two Factor](https://wordpress.org/plugins/two-factor/) plugin, WooCommerce, BuddyBoss, and most social-login plugins.
+* Lets AI assistants and other tools that use WordPress’s Abilities API ask who hasn’t logged in for a while. Needs WordPress 6.9 or newer, and an account that can see the list of users.
 * Users without a recorded login show a neutral em-dash (—) — never a misleading "never" — and still sort correctly when ordered by last login.
 * Lightweight: one user meta key, no settings page, no extra database tables.
 * Filter hooks let you customize the date format, the placeholder shown for users without a recorded login, or hide the column from non-admin roles.
@@ -64,7 +65,7 @@ Filter `wpll_no_login_output`. It receives the default placeholder markup and th
 
 ### How do I hide the column from non-admin users?
 
-Filter `wpll_current_user_can` and return a capability check, for example in a small plugin, a must-use plugin, or your theme’s `functions.php`. Login tracking still happens — only seeing, sorting, and filtering by last login is gated:
+Filter `wpll_current_user_can` and return a capability check, for example in a small plugin, a must-use plugin, or your theme’s `functions.php`. Login tracking still happens — only seeing, sorting, and filtering by last login is gated, including for AI assistants and other tools:
 
     add_filter( 'wpll_current_user_can', function() {
         return current_user_can( 'manage_options' );
@@ -182,7 +183,7 @@ Deactivating leaves stored login timestamps intact, so reactivating preserves hi
 ## Plugin Filter Hooks
 
 **wpll_current_user_can** (*boolean*)
-> Whether the current user can see and sort by the column.
+> Whether the current user can see, sort, and filter by last login, also through AI assistants and other tools.
 > Default: true
 
 

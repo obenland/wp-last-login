@@ -48,6 +48,9 @@ require_once $_tests_dir . '/includes/functions.php';
  */
 function _manually_load_plugin() {
 	require dirname( __DIR__ ) . '/wp-last-login.php';
+
+	// The plugin's ability is in one of WordPress's own categories, which the test suite leaves out.
+	remove_action( 'wp_abilities_api_categories_init', '_unhook_core_ability_categories_registration', 1 );
 }
 tests_add_filter( 'muplugins_loaded', '_manually_load_plugin' );
 
