@@ -187,10 +187,7 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that the date and the time in the tooltip use the site's timezone,
-	 * while the machine-readable `datetime` attribute stays in UTC.
-	 *
-	 * 1_700_000_000 = 2023-11-14T22:13:20Z, which is the next day in Tokyo.
+	 * Tests that the date and tooltip use the site's timezone while `datetime` stays in UTC.
 	 */
 	public function test_manage_users_custom_column_uses_site_timezone() {
 		update_option( 'timezone_string', 'Asia/Tokyo' );
@@ -207,9 +204,7 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that a wpll_current_user_can callback added after the plugin has
-	 * loaded, as a theme would, hides the column and keeps the sort order from
-	 * revealing who logged in last.
+	 * Tests that a wpll_current_user_can callback added after plugin load gates the column and sorting.
 	 */
 	public function test_current_user_can_filter_applies_after_plugin_load() {
 		$recent = self::factory()->user->create( array( 'user_login' => 'wpll_a_recent' ) );

@@ -72,8 +72,7 @@ function wpll_add_column( $cols ) {
 	/**
 	 * Filters whether the current user can see and sort by last logins.
 	 *
-	 * Runs when the column is about to be used, so callbacks can be added
-	 * from must-use plugins, plugins, and themes alike.
+	 * Callbacks can be added from must-use plugins, plugins, and themes.
 	 *
 	 * Example:
 	 *
