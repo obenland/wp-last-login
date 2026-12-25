@@ -265,8 +265,7 @@ jobs:
                           gh pr merge --squash --delete-branch "$PR"
                           ;;
                       BLOCKED | BEHIND)
-                          # The required checks have only just started. The same tests already passed
-                          # against latest WP before this PR was opened, so bypass branch protection.
+                          # PHPUnit and Playwright already passed on latest WP, so don't wait for the required checks.
                           gh pr merge --admin --squash --delete-branch "$PR"
                           ;;
                       *)
