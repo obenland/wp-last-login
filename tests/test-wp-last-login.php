@@ -441,6 +441,126 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests the dropdown's options and selection, and that its button can't trigger a bulk action.
+	 */
+	public function test_login_filter_dropdown_reflects_selection(): void {
+		set_current_screen( 'users' );
+		$_GET['wpll_last_login'] = '90';
+
+		ob_start();
+		do_action( 'manage_users_extra_tablenav', 'top' );
+		$document = new DOMDocument();
+		$document->loadHTML( ob_get_clean() );
+		$xpath = new DOMXPath( $document );
+
+		$options = array();
+		foreach ( $xpath->query( '//select[@name="wpll_last_login"]/option' ) as $option ) {
+			$options[ $option->getAttribute( 'value' ) ] = $option->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+		}
+
+		$this->assertSame(
+			array(
+				''     => 'Any last login',
+				'30'   => 'Last login 30+ days ago',
+				'90'   => 'Last login 90+ days ago',
+				'180'  => 'Last login 180+ days ago',
+				'365'  => 'Last login 365+ days ago',
+				'none' => 'No recorded login',
+			),
+			$options
+		);
+		$this->assertSame( '90', $xpath->evaluate( 'string(//option[@selected]/@value)' ) );
+		$this->assertSame(
+			'filter_action',
+			$xpath->evaluate( 'string(//input[@type="submit"]/@name)' ),
+			'Core skips a selected bulk action, such as deleting users, only for a button with this name.'
+		);
+	}
+
+	/**
+	 * Tests where the dropdown must not appear.
+	 *
+	 * @dataProvider data_login_filter_dropdown_hidden
+	 *
+	 * @param string $which   Location of the table navigation.
+	 * @param string $screen  Screen ID.
+	 * @param string $can_see Callback for the wpll_current_user_can filter.
+	 */
+	public function test_login_filter_dropdown_is_hidden( string $which, string $screen, string $can_see ): void {
+		set_current_screen( $screen );
+		add_filter( 'wpll_current_user_can', $can_see );
+
+		ob_start();
+		do_action( 'manage_users_extra_tablenav', $which );
+		$output = ob_get_clean();
+		remove_filter( 'wpll_current_user_can', $can_see );
+
+		$this->assertSame( '', $output );
+	}
+
+	/**
+	 * Data provider for test_login_filter_dropdown_is_hidden().
+	 *
+	 * @return array[]
+	 */
+	public function data_login_filter_dropdown_hidden(): array {
+		return array(
+			'below the list, where it would override the one above' => array( 'bottom', 'users', '__return_true' ),
+			'network admin, where the form submits via POST' => array( 'top', 'site-users-network', '__return_true' ),
+			'without access to last logins' => array( 'top', 'users', '__return_false' ),
+		);
+	}
+
+	/**
+	 * Tests the network admin's filter links: which one is current, and which query args they keep.
+	 *
+	 * @dataProvider data_login_filter_links
+	 *
+	 * @param string $hook     Filter for the list's views.
+	 * @param string $request  Requested URL.
+	 * @param string $url      Expected link URL without the option value.
+	 * @param string $selected Key of the link expected to be current.
+	 */
+	public function test_login_filter_links_reflect_request( string $hook, string $request, string $url, string $selected ): void {
+		$this->go_to( $request );
+
+		$expected = array(
+			'all'       => 'All',
+			'wpll-30'   => '<a href="' . $url . '30">Last login 30+ days ago</a>',
+			'wpll-90'   => '<a href="' . $url . '90">Last login 90+ days ago</a>',
+			'wpll-180'  => '<a href="' . $url . '180">Last login 180+ days ago</a>',
+			'wpll-365'  => '<a href="' . $url . '365">Last login 365+ days ago</a>',
+			'wpll-none' => '<a href="' . $url . 'none">No recorded login</a>',
+		);
+
+		$expected[ $selected ] = str_replace( '">', '" class="current" aria-current="page">', $expected[ $selected ] );
+
+		$this->assertSame( $expected, apply_filters( $hook, array( 'all' => 'All' ) ) );
+	}
+
+	/**
+	 * Data provider for test_login_filter_links_reflect_request().
+	 *
+	 * @return array[]
+	 */
+	public function data_login_filter_links(): array {
+		return array(
+			'network users, without page number and notice' => array(
+				'views_users-network',
+				'https://example.org/wp-admin/network/users.php?role=super&paged=2&deleted=1&wpll_last_login=90',
+				'/wp-admin/network/users.php?role=super&#038;wpll_last_login=',
+				'wpll-90',
+			),
+			'site users, keeping the site ID' => array(
+				'views_site-users-network',
+				'https://example.org/wp-admin/network/site-users.php?id=2&wpll_last_login=none',
+				'/wp-admin/network/site-users.php?id=2&#038;wpll_last_login=',
+				'wpll-none',
+			),
+		);
+	}
+
+	/**
 	 * Tests that wpll_load_textdomain points WordPress at the plugin's
 	 * `lang/` subdirectory for translations. Catches a typo in the path
 	 * argument to load_plugin_textdomain (the only mistake the function
