@@ -8,7 +8,7 @@ WP Last Login is a single-file WordPress plugin that adds a "Last Login" column 
 
 ## Commands
 
-Local development runs inside `@wordpress/env` (Docker). Node and Composer are required on the host. CI uses Node 22 from `.nvmrc`; `engines` in `package.json` asks for `>=24`, which npm only warns about.
+Local development runs inside `@wordpress/env` (Docker). Node and Composer are required on the host. Use Node 26: CI reads it from `.nvmrc`, and `engines` in `package.json` asks for it, though npm only warns about other versions.
 
 - `composer install` — install PHPCS, WPCS, PHPCompatibilityWP, and `yoast/phpunit-polyfills`, which brings PHPUnit. The npm scripts run these from `vendor/` inside the container, so install them first.
 - `npm ci` — install `@wordpress/env` and `@wordpress/scripts`.
