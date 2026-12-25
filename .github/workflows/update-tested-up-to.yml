@@ -70,7 +70,7 @@ jobs:
                   echo "Bump needed: $current -> $short (WP $latest)"
 
     validate:
-        name: Validate against latest WordPress
+        name: Validate against latest WordPress (PHPUnit)
         needs: check
         if: needs.check.outputs.needs_update == 'true'
         permissions:
@@ -99,6 +99,47 @@ jobs:
               if: steps.composer-cache.outputs.cache-hit != 'true'
               run: composer install --prefer-dist --no-progress
 
+            - name: npm install
+              run: npm ci
+
+            - name: Start WordPress (latest stable)
+              run: npm run start:tests
+
+            - name: Check that WordPress ${{ needs.check.outputs.version }} is installed
+              shell: bash
+              env:
+                  VERSION: ${{ needs.check.outputs.version }}
+              run: |
+                  set -euo pipefail
+                  installed=$(npm run --silent wp-env -- run cli --config .wp-env.tests.json wp core version)
+                  echo "Installed: $installed"
+                  [[ "$installed" == "$VERSION" || "$installed" == "$VERSION".* ]]
+
+            - name: Run PHP unit tests (single site) against latest WordPress
+              run: npm run test-php
+
+            - name: Run PHP unit tests (multisite) against latest WordPress
+              run: npm run test-php-multisite
+
+    validate-e2e:
+        name: Validate against latest WordPress (Playwright)
+        needs: check
+        if: needs.check.outputs.needs_update == 'true'
+        permissions:
+            contents: read
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        env:
+            WP_ENV_CORE: 'https://wordpress.org/wordpress-latest.zip'
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Setup Node.js (.nvmrc)
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: '.nvmrc'
+                  cache: npm
+
             - name: Cache Playwright browsers
               uses: actions/cache@v6
               id: playwright-cache
@@ -118,18 +159,33 @@ jobs:
               run: npx playwright install --with-deps chromium
 
             - name: Start WordPress (latest stable)
-              run: npm run wp-env start
+              run: npm run start
 
-            - name: Start WordPress test environment
-              run: npm run start:tests
+            - name: Start multisite WordPress (latest stable)
+              run: npm run start:multisite
 
-            - name: Run PHP unit tests against latest WordPress
-              run: npm run test-php
+            - name: Check that WordPress ${{ needs.check.outputs.version }} is installed
+              shell: bash
+              env:
+                  VERSION: ${{ needs.check.outputs.version }}
+              run: |
+                  set -euo pipefail
+                  installed=$(npm run --silent wp-env -- run cli wp core version)
+                  echo "Installed: $installed"
+                  [[ "$installed" == "$VERSION" || "$installed" == "$VERSION".* ]]
+                  installed=$(npm run --silent wp-env -- run cli --config .wp-env.multisite.json wp core version)
+                  echo "Installed: $installed"
+                  [[ "$installed" == "$VERSION" || "$installed" == "$VERSION".* ]]
 
             - name: Run e2e tests against latest WordPress
               env:
                   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
               run: npm run test-e2e
+
+            - name: Run e2e tests on multisite against latest WordPress
+              env:
+                  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+              run: npm run test-e2e-multisite
 
             - name: Upload Playwright artifacts on failure
               if: failure()
@@ -140,7 +196,7 @@ jobs:
                   retention-days: 14
 
     update:
-        needs: [check, validate]
+        needs: [check, validate, validate-e2e]
         # Pin to trunk so a workflow_dispatch from a feature branch can't
         # auto-merge that branch's changes into trunk (peter-evans/create-pull-request
         # would otherwise produce a PR from the dispatched branch's tree).

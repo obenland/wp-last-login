@@ -1,0 +1,18 @@
+{
+	"core": null,
+	"phpVersion": "8.3",
+	"port": 8890,
+	"multisite": true,
+	"testsEnvironment": false,
+	"mappings": {
+		"wp-content/plugins/wp-last-login": "."
+	},
+	"lifecycleScripts": {
+		"afterStart": "npx wp-env --config=.wp-env.multisite.json run cli wp plugin activate wp-last-login --network"
+	},
+	"config": {
+		"WP_DEBUG": true,
+		"WP_DEBUG_LOG": true,
+		"SCRIPT_DEBUG": true
+	}
+}

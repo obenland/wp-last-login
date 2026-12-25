@@ -58,7 +58,7 @@ jobs:
             - name: Install WordPress with Xdebug enabled
               run: npm run start:tests -- --xdebug=coverage
 
-            - name: Run PHPUnit with Coverage
+            - name: Run PHPUnit and require 100% coverage
               id: phpunit
               shell: bash
               run: |

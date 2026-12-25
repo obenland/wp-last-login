@@ -2,42 +2,36 @@
 /**
  * Coverage merger.
  *
- * Combines the `phpunit --coverage-php` dumps from the single-site and
- * multisite test runs into one Clover XML report plus a text summary.
+ * Combines coverage dumps, such as those from `phpunit --coverage-php`, into
+ * one Clover XML report plus a text summary, and fails below 100%.
  *
- * Usage: php tests/merge-coverage.php <single.cov> <multi.cov> <out.xml>
+ * Usage: php tests/merge-coverage.php <out.xml> <file.cov>...
  *
  * @package wp-last-login
  */
 
-// Bootstrap Composer so the php-code-coverage classes are available.
-require __DIR__ . '/../vendor/autoload.php';
+declare( strict_types = 1 );
 
-if ( $argc < 4 ) {
-	fwrite( STDERR, "Usage: php tests/merge-coverage.php <single.cov> <multi.cov> <out.xml>\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- CLI helper, WP_Filesystem isn't bootstrapped.
-	exit( 1 );
+require dirname( __DIR__ ) . '/vendor/autoload.php';
+
+$coverage = require $argv[2];
+
+foreach ( array_slice( $argv, 3 ) as $coverage_file ) {
+	$coverage->merge( require $coverage_file );
 }
 
-[, $single_path, $multi_path, $out_path] = $argv;
+( new \SebastianBergmann\CodeCoverage\Report\Clover() )->process( $coverage, $argv[1] );
+// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Plain-text report for the terminal.
+echo ( new \SebastianBergmann\CodeCoverage\Report\Text( 50, 90, true, false ) )->process( $coverage );
 
-foreach ( array( $single_path, $multi_path ) as $cov_path ) {
-	if ( ! is_file( $cov_path ) || ! is_readable( $cov_path ) ) {
-		fwrite( STDERR, "merge-coverage: missing or unreadable coverage dump: {$cov_path}\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- CLI helper, WP_Filesystem isn't bootstrapped.
-		exit( 1 );
+$uncovered = array();
+foreach ( $coverage->getData()->lineCoverage() as $file => $lines ) {
+	foreach ( array_keys( $lines, array(), true ) as $line ) {
+		$uncovered[] = "{$file}:{$line}\n";
 	}
 }
 
-$single = require $single_path;
-$multi  = require $multi_path;
-
-if ( ! $single instanceof SebastianBergmann\CodeCoverage\CodeCoverage
-	|| ! $multi instanceof SebastianBergmann\CodeCoverage\CodeCoverage ) {
-	fwrite( STDERR, "merge-coverage: one of the dumps did not return a CodeCoverage instance.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- CLI helper, WP_Filesystem isn't bootstrapped.
+if ( $uncovered ) {
+	fwrite( STDERR, "No test runs these lines:\n" . implode( '', $uncovered ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- CLI helper, WP_Filesystem isn't bootstrapped.
 	exit( 1 );
 }
-
-$single->merge( $multi );
-
-( new SebastianBergmann\CodeCoverage\Report\Clover() )->process( $single, $out_path );
-// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Plain-text coverage summary emitted to stdout.
-echo ( new SebastianBergmann\CodeCoverage\Report\Text( 50, 50, false, false ) )->process( $single, false );
