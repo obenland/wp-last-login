@@ -32,6 +32,12 @@ add_action( 'init', 'wpll_load_textdomain' );
  */
 function wpll_wp_login( $user_login ) {
 	$user = get_user_by( 'login', $user_login );
+
+	// The Two Factor plugin is about to ask for the second step, see wpll_two_factor_user_authenticated().
+	if ( has_action( 'wp_login', array( 'Two_Factor_Core', 'wp_login' ) ) && Two_Factor_Core::is_user_using_two_factor( $user->ID ) ) {
+		return;
+	}
+
 	update_user_meta( $user->ID, 'wp-last-login', time() );
 }
 add_action( 'wp_login', 'wpll_wp_login' );
@@ -39,11 +45,9 @@ add_action( 'wp_login', 'wpll_wp_login' );
 /**
  * Update the login timestamp for two-factor authentication.
  *
- * The Two Factor plugin halts execution during the wp_login hook and the above
- * callback is never fired.
- * This callback is fired after the user has been authenticated with 2FA.
- *
- * @see https://github.com/WordPress/two-factor/blob/2b0d9bc964f9d9f7b86eac4eb0c4dbfb43c25c2c/class-two-factor-core.php#L567.
+ * The Two Factor plugin asks for the second step during the wp_login hook and
+ * ends the request there, before or after the above callback depending on its
+ * version. The user is only logged in once this callback is fired.
  *
  * @param WP_User $user The user object.
  */
