@@ -211,8 +211,6 @@ jobs:
                           exit 1
                           ;;
                   esac
-                  # Poll until the merge actually completes so the workflow accurately
-                  # reflects success/failure when --auto was used.
                   for _ in $(seq 1 60); do
                       merged_at=$(gh pr view "$PR" --json mergedAt --jq '.mergedAt')
                       if [ "$merged_at" != "null" ] && [ -n "$merged_at" ]; then
