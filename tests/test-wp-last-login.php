@@ -59,9 +59,7 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that with the Two Factor plugin active, a correct password only
-	 * counts as a login for users who don't have to confirm it with a second
-	 * step. Others may never finish that step.
+	 * Tests that with Two Factor active, a correct password only counts as a login for users without a second step.
 	 */
 	public function test_password_is_no_login_while_two_factor_asks_for_second_step(): void {
 		require_once WP_PLUGIN_DIR . '/two-factor/two-factor.php';

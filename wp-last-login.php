@@ -45,9 +45,7 @@ add_action( 'wp_login', 'wpll_wp_login' );
 /**
  * Update the login timestamp for two-factor authentication.
  *
- * The Two Factor plugin asks for the second step during the wp_login hook and
- * ends the request there, before or after the above callback depending on its
- * version. The user is only logged in once this callback is fired.
+ * Two Factor ends the request during wp_login to ask for the second step. Users are only logged in from here on.
  *
  * @param WP_User $user The user object.
  */
