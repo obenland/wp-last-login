@@ -10,6 +10,7 @@ const { expect } = require( '@wordpress/e2e-test-utils-playwright' );
 
 const PASSWORD = 'Correct-Horse-Battery-Staple-1';
 
+/** Container that runs WP-CLI, once it is known. */
 let container = '';
 
 /**

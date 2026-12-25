@@ -8,6 +8,7 @@ const { test, expect } = require( '@wordpress/e2e-test-utils-playwright' );
  */
 const { setUpSite, getRow, getDash } = require( '../utils' );
 
+/** Users on the test site. */
 const USERS = {
 	wpll_subscriber: { role: 'subscriber', lastLogin: '2023-11-14T12:00:00Z' },
 };

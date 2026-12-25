@@ -14,10 +14,12 @@ const {
 	expectRecentLogin,
 } = require( '../utils' );
 
+/** Users on the test site. */
 const USERS = {
 	wpll_logged_in: { role: 'subscriber', lastLogin: '2023-11-14T22:13:20Z' },
 	wpll_never: { role: 'subscriber' },
 };
+/** Turns on the filter examples from the readme. */
 const CUSTOMIZE = `
 	activate_plugin( 'wp-last-login-customizations/wp-last-login-customizations.php' );
 `;
