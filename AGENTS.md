@@ -27,7 +27,7 @@ CI lives in `.github/workflows/`:
 - `phpunit.yml` — three-row matrix: **PHP 8.1 / WP 6.5** (floor), **PHP 8.3 / WP latest**, **PHP 8.5 / WP trunk** (canary). The floor row cannot go below PHP 8.1: `wordpress:php7.4` and `wordpress:php8.0` are Debian 11 images, and wp-env's `apt-get install $PHPIZE_DEPS` now 404s against the archived bullseye pool.
 - `phpunit-coverage.yml` — single-site and multisite PHPUnit on pull requests, with a coverage comment.
 - `playwright.yml` — e2e tests (PHP 8.3 / WP latest).
-- `update-tested-up-to.yml` — weekly; tests against a new WordPress version, then bumps `Tested up to:`, merges the PR and syncs the readme to WordPress.org.
+- `update-tested-up-to.yml` — weekly; tests against a new WordPress version, then bumps `Tested up to:` and merges the PR. The merge starts `push-asset-readme-update.yml`, which sends the new value to WordPress.org.
 
 ## Architecture
 
@@ -84,7 +84,7 @@ The day options must never include users without a recorded login (`0` or no met
 
 ## Release
 
-Pushing a git tag triggers `.github/workflows/deploy.yml`, which deploys to the WordPress.org SVN repo via `10up/action-wordpress-plugin-deploy`. Pushes to `trunk` trigger `push-asset-readme-update.yml` to sync `README.md` and `.wordpress-org/` assets to WordPress.org without cutting a release, so readme changes, including release notes, go live on merge. `.distignore` controls what's excluded from the deployed zip — add new dev-only files (tests, configs, lockfiles, AGENTS.md, CLAUDE.md) there or they'll ship to users.
+Pushing a git tag triggers `.github/workflows/deploy.yml`, which deploys to the WordPress.org SVN repo via `10up/action-wordpress-plugin-deploy`. Pushes to `trunk` that change `README.md` or `.wordpress-org/` trigger `push-asset-readme-update.yml` to sync only `Tested up to:` and the assets to WordPress.org without cutting a release. Other readme changes, including release notes, go out with the next release. Nothing is synced while `Stable tag:` names a version that isn’t on WordPress.org yet, so tag right after merging. `.distignore` controls what's excluded from the deployed zip — add new dev-only files (tests, configs, lockfiles, AGENTS.md, CLAUDE.md) there or they'll ship to users.
 
 ## Playground
 
