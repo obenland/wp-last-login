@@ -600,6 +600,148 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests which users the ability lists, and in which order.
+	 *
+	 * @dataProvider data_ability_input
+	 *
+	 * @param array|null $input    Input for the ability.
+	 * @param int        $total    Expected number of users on all pages.
+	 * @param string[]   $expected Expected usernames.
+	 */
+	public function test_ability_lists_users_by_last_login( ?array $input, int $total, array $expected ): void {
+		$this->skip_without_abilities();
+
+		foreach ( array( 100, 1, 400 ) as $days ) {
+			$user_id = self::factory()->user->create( array( 'user_login' => "wpll_a_{$days}d" ) );
+			update_user_meta( $user_id, 'wp-last-login', time() - $days * DAY_IN_SECONDS );
+		}
+		self::factory()->user->create( array( 'user_login' => 'wpll_a_zero' ) );
+		$no_meta = self::factory()->user->create( array( 'user_login' => 'wpll_a_nometa' ) );
+		delete_user_meta( $no_meta, 'wp-last-login' );
+		wp_set_current_user( 1 );
+
+		$result = wp_get_ability( 'wp-last-login/get-users' )->execute( $input );
+
+		$this->assertSame( $expected, wp_list_pluck( $result['users'], 'username' ) );
+		$this->assertSame( $total, $result['total'] );
+	}
+
+	/**
+	 * Data provider for test_ability_lists_users_by_last_login().
+	 *
+	 * @return array[]
+	 */
+	public function data_ability_input(): array {
+		return array(
+			'without input, the most recent login first' => array( null, 3, array( 'wpll_a_1d', 'wpll_a_100d', 'wpll_a_400d' ) ),
+			'inactive users, the oldest login first'     => array(
+				array(
+					'inactive_days' => 90,
+					'order'         => 'asc',
+				),
+				2,
+				array( 'wpll_a_400d', 'wpll_a_100d' ),
+			),
+			'second page'                                => array(
+				array(
+					'page'     => 2,
+					'per_page' => 1,
+				),
+				3,
+				array( 'wpll_a_100d' ),
+			),
+			'without a recorded login'                   => array( array( 'without_login' => true ), 3, array( 'admin', 'wpll_a_nometa', 'wpll_a_zero' ) ),
+			'booleans from the URL of a REST request'    => array(
+				array(
+					'inactive_days' => '365',
+					'without_login' => 'false',
+					'network'       => 'false',
+				),
+				1,
+				array( 'wpll_a_400d' ),
+			),
+		);
+	}
+
+	/**
+	 * Tests what the ability tells about users with and without a recorded login.
+	 */
+	public function test_ability_describes_users(): void {
+		$this->skip_without_abilities();
+
+		update_option( 'timezone_string', 'America/Chicago' );
+		$user_id = self::factory()->user->create(
+			array(
+				'user_login'   => 'wpll_described',
+				'display_name' => 'Described User',
+				'role'         => 'editor',
+			)
+		);
+		update_user_meta( $user_id, 'wp-last-login', 1_700_000_000 );
+		wp_set_current_user( 1 );
+		$ability = wp_get_ability( 'wp-last-login/get-users' );
+
+		$this->assertSame(
+			array(
+				'user_id'      => $user_id,
+				'username'     => 'wpll_described',
+				'display_name' => 'Described User',
+				'roles'        => array( 'editor' ),
+				'last_login'   => '2023-11-14T16:13:20-06:00',
+			),
+			$ability->execute()['users'][0]
+		);
+		$this->assertNull( $ability->execute( array( 'without_login' => true ) )['users'][0]['last_login'] );
+	}
+
+	/**
+	 * Tests that the ability needs the same access as the user lists with their Last Login column.
+	 */
+	public function test_ability_respects_access(): void {
+		$this->skip_without_abilities();
+
+		$ability = wp_get_ability( 'wp-last-login/get-users' );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertFalse( $ability->check_permissions( array() ) );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertTrue( $ability->check_permissions( array() ) );
+		$this->assertFalse( $ability->check_permissions( array( 'network' => true ) ) );
+
+		add_filter( 'wpll_current_user_can', '__return_false' );
+		$this->assertFalse( $ability->check_permissions( array() ) );
+	}
+
+	/**
+	 * Tests that the ability only lists users of other sites when asked for the entire network.
+	 *
+	 * @group ms-required
+	 */
+	public function test_ability_lists_users_of_the_network(): void {
+		$this->skip_without_abilities();
+
+		$user_id = self::factory()->user->create( array( 'user_login' => 'wpllothersite' ) );
+		update_user_meta( $user_id, 'wp-last-login', time() );
+		remove_user_from_blog( $user_id, get_current_blog_id() );
+		wp_set_current_user( 1 );
+		grant_super_admin( 1 );
+		$ability = wp_get_ability( 'wp-last-login/get-users' );
+
+		$this->assertSame( array(), $ability->execute()['users'] );
+		$this->assertSame( array( 'wpllothersite' ), wp_list_pluck( $ability->execute( array( 'network' => true ) )['users'], 'username' ) );
+	}
+
+	/**
+	 * Skips a test on WordPress versions before 6.9, which don't have the Abilities API.
+	 */
+	private function skip_without_abilities(): void {
+		if ( ! function_exists( 'wp_get_ability' ) ) {
+			$this->markTestSkipped( 'Needs the Abilities API of WordPress 6.9.' );
+		}
+	}
+
+	/**
 	 * Tests that translations load from `lang/`. The path is set on init, and only reflection can read it.
 	 */
 	public function test_load_textdomain_registers_path() {

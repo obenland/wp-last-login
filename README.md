@@ -22,6 +22,7 @@ Adds a sortable "Last Login" column to the Users screen — spot inactive accoun
 * Filter users by how long ago they last logged in, or by having no recorded login.
 * Hover any date to reveal the exact login time.
 * Captures logins via the standard `wp_login` action, so it works with any login flow that triggers it — including the [Two Factor](https://wordpress.org/plugins/two-factor/) plugin, WooCommerce, BuddyBoss, and most social-login plugins.
+* Lets AI assistants and other tools that use WordPress’s Abilities API ask who hasn’t logged in for a while. Needs WordPress 6.9 or newer, and an account that can see the list of users.
 * Users without a recorded login show a neutral em-dash (—) — never a misleading "never" — and still sort correctly when ordered by last login.
 * Lightweight: one user meta key, no settings page, no extra database tables.
 * Filter hooks let you customize the date format, the placeholder shown for users without a recorded login, or hide the column from non-admin roles.
