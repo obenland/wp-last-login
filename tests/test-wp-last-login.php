@@ -346,8 +346,7 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests which users each last login filter lists, in order of last login,
-	 * when combined with a role and a search.
+	 * Tests the day filters combined with a role, a search, and sorting by last login.
 	 *
 	 * @dataProvider data_login_filters
 	 *
@@ -406,9 +405,7 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that the filter for users without a recorded login finds both a
-	 * stored 0 and a missing meta row, and sorts them by username when asked
-	 * for last login, because they all tie on that.
+	 * Tests that "none" finds stored zeros and missing meta rows, sorted by username.
 	 */
 	public function test_login_filter_lists_users_without_recorded_login(): void {
 		$logged_in = self::factory()->user->create();
@@ -432,8 +429,7 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Tests that people who can't see last logins can't use the filter through
-	 * the URL to find out who logged in when.
+	 * Tests that people who can't see last logins can't filter by them through the URL.
 	 */
 	public function test_login_filter_respects_current_user_can(): void {
 		$_GET['wpll_last_login'] = 'none';
