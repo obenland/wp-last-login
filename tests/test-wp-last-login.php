@@ -715,11 +715,12 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 
 	/**
 	 * Tests that the ability only lists users of other sites when asked for the entire network.
-	 *
-	 * @group ms-required
 	 */
 	public function test_ability_lists_users_of_the_network(): void {
 		$this->skip_without_abilities();
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
 
 		$user_id = self::factory()->user->create( array( 'user_login' => 'wpllothersite' ) );
 		update_user_meta( $user_id, 'wp-last-login', time() );
