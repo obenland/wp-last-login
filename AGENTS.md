@@ -8,7 +8,7 @@ WP Last Login is a single-file WordPress plugin that adds a "Last Login" column 
 
 ## Commands
 
-Local development runs inside `@wordpress/env` (Docker). Node and Composer are required on the host. CI uses Node 22 from `.nvmrc`; `engines` in `package.json` asks for `>=24`, which npm only warns about.
+Local development runs inside `@wordpress/env` (Docker). Node and Composer are required on the host. Use Node 26: CI reads it from `.nvmrc`, and `engines` in `package.json` asks for it, though npm only warns about other versions.
 
 - `composer install` — install PHPCS, WPCS, PHPCompatibilityWP, and `yoast/phpunit-polyfills`, which brings PHPUnit. The npm scripts run these from `vendor/` inside the container, so install them first.
 - `npm ci` — install `@wordpress/env` and `@wordpress/scripts`.
@@ -30,6 +30,8 @@ CI lives in `.github/workflows/`:
 - `phpunit-coverage.yml` — single-site and multisite PHPUnit on pull requests, with a coverage comment. Fails below 100%.
 - `playwright.yml` — e2e tests on a single site and a network (PHP 8.3 / WP latest).
 - `update-tested-up-to.yml` — weekly; tests against a new WordPress version, then bumps `Tested up to:` and merges the PR. The merge starts `push-asset-readme-update.yml`, which sends the new value to WordPress.org.
+
+The jobs in the first four files are required checks on `trunk`. Don’t add `paths:` or `paths-ignore:` filters under `pull_request` there: a required check that never reports blocks the PR.
 
 ## Architecture
 
@@ -86,6 +88,7 @@ The day options must never include users without a recorded login (`0` or no met
 - Escape on output (`esc_attr`, `esc_html`) — follow the pattern in `wpll_manage_users_custom_column` when adding markup.
 - For a release, bump the `Version:` header in `wp-last-login.php`, `Stable tag:` in `README.md`, and `version` in `package.json` together, and add an entry under `## Changelog` in `README.md`. `Requires at least:` (WP) and `Requires PHP:` must match what CI's PHPUnit matrix actually exercises.
 - Supported PHP range: **8.1 – 8.5**, declared in `composer.json` as `">=8.1"` (and `config.platform.php`), in `README.md` as `Requires PHP: 8.1`, pinned via `<config name="testVersion" value="8.1-"/>` in `phpcs.xml.dist`, and exercised by the PHPUnit matrix. Avoid language features newer than 8.1 (no `readonly` classes, no `json_validate()`) — PHPCompatibilityWP will flag them.
+- Actions in `.github/workflows/` are pinned to a full commit, with the version in a comment; Dependabot updates both. A tag can be moved to other code, and some of these steps see the WordPress.org password.
 
 ## Release
 

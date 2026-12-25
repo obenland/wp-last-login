@@ -20,7 +20,7 @@
 		"url": "https://github.com/obenland/wp-last-login/issues"
 	},
 	"engines": {
-		"node": ">=24"
+		"node": ">=26"
 	},
 	"devDependencies": {
 		"@wordpress/env": "^12.4.1",
