@@ -346,6 +346,101 @@ class Test_WP_Last_Login extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests the day filters combined with a role, a search, and sorting by last login.
+	 *
+	 * @dataProvider data_login_filters
+	 *
+	 * @param string $filter   The requested filter.
+	 * @param array  $expected Expected user logins, sorted by last login.
+	 */
+	public function test_login_filter_limits_user_list( string $filter, array $expected ): void {
+		$last_logins = array(
+			'wpll_f_recent' => time() - DAY_IN_SECONDS,
+			'wpll_f_100d'   => time() - 100 * DAY_IN_SECONDS,
+			'wpll_f_400d'   => time() - 400 * DAY_IN_SECONDS,
+			'wpll_f_zero'   => 0,
+			'wpll_f_nometa' => null,
+			'other_400d'    => time() - 400 * DAY_IN_SECONDS,
+		);
+		foreach ( $last_logins as $user_login => $last_login ) {
+			$user_id = self::factory()->user->create(
+				array(
+					'user_login' => $user_login,
+					'role'       => 'editor',
+				)
+			);
+			update_user_meta( $user_id, 'wp-last-login', $last_login );
+			if ( null === $last_login ) {
+				delete_user_meta( $user_id, 'wp-last-login' );
+			}
+		}
+		$subscriber = self::factory()->user->create( array( 'user_login' => 'wpll_f_subscriber' ) );
+		update_user_meta( $subscriber, 'wp-last-login', time() - 400 * DAY_IN_SECONDS );
+
+		$_GET['wpll_last_login'] = $filter;
+
+		$args = apply_filters(
+			'users_list_table_query_args',
+			array(
+				'role'    => 'editor',
+				'search'  => 'wpll_f_*',
+				'orderby' => 'wp-last-login',
+				'order'   => 'ASC',
+				'fields'  => 'user_login',
+			)
+		);
+		$this->assertSame( $expected, ( new WP_User_Query( $args ) )->get_results() );
+	}
+
+	/**
+	 * Data provider for test_login_filter_limits_user_list().
+	 *
+	 * @return array[]
+	 */
+	public function data_login_filters(): array {
+		return array(
+			'90 days leaves out users without a recorded login' => array( '90', array( 'wpll_f_400d', 'wpll_f_100d' ) ),
+			'365 days' => array( '365', array( 'wpll_f_400d' ) ),
+		);
+	}
+
+	/**
+	 * Tests that "none" finds stored zeros and missing meta rows, sorted by username.
+	 */
+	public function test_login_filter_lists_users_without_recorded_login(): void {
+		$logged_in = self::factory()->user->create();
+		update_user_meta( $logged_in, 'wp-last-login', 1_700_000_000 );
+		$zero    = self::factory()->user->create();
+		$no_meta = self::factory()->user->create();
+		delete_user_meta( $no_meta, 'wp-last-login' );
+
+		$_GET['wpll_last_login'] = 'none';
+
+		$args = apply_filters(
+			'users_list_table_query_args',
+			array(
+				'include' => array( $logged_in, $zero, $no_meta ),
+				'orderby' => 'wp-last-login',
+				'order'   => 'DESC',
+				'fields'  => 'ID',
+			)
+		);
+		$this->assertSame( array( $no_meta, $zero ), array_map( 'intval', ( new WP_User_Query( $args ) )->get_results() ) );
+	}
+
+	/**
+	 * Tests that people who can't see last logins can't filter by them through the URL.
+	 */
+	public function test_login_filter_respects_current_user_can(): void {
+		$_GET['wpll_last_login'] = 'none';
+		add_filter( 'wpll_current_user_can', '__return_false' );
+
+		$args = array( 'search' => '' );
+		$this->assertSame( $args, apply_filters( 'users_list_table_query_args', $args ) );
+		$this->assertSame( array(), wpll_get_login_filters() );
+	}
+
+	/**
 	 * Tests that wpll_load_textdomain points WordPress at the plugin's
 	 * `lang/` subdirectory for translations. Catches a typo in the path
 	 * argument to load_plugin_textdomain (the only mistake the function

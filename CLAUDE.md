@@ -46,6 +46,16 @@ All hooks are registered unconditionally. `wpll_add_column` and `wpll_pre_get_us
 
 Column functions are registered on three column filters — `manage_users_columns`, `wpmu_users_columns`, `manage_site-users-network_columns` — plus two sortable filters — `manage_users_sortable_columns` and `manage_users-network_sortable_columns` (note the hyphen; this is the network-admin variant) — and `manage_users_custom_column` for the cell content. Sorting is implemented in `wpll_pre_get_users` by rewriting `orderby` to `meta_value_num` against the `wp-last-login` meta key.
 
+### Filtering by last login
+
+`wpll_get_login_filters` defines the options (30/90/180/365 days, `none`) and returns nothing if `wpll_current_user_can` denies access, which disables the controls and the query alike. The selection travels in the `wpll_last_login` query arg, and `wpll_filter_users_by_last_login` turns it into a meta query on `users_list_table_query_args`, which core applies to all three user lists.
+
+The controls differ because core's screens do: `users.php` wraps the list in a GET form, so it gets a dropdown (`manage_users_extra_tablenav`). The network admin's lists submit via POST and drop query args, and the network Users screen has no table nav hook, so they get links (`views_users-network`, `views_site-users-network`).
+
+Combined with `none`, sorting by last login becomes sorting by username. Everyone listed ties on last login, and the filter's and the sort's meta clauses together would join every user's meta rows with each other.
+
+The day options must never include users without a recorded login (`0` or no meta row). We don't know whether those users are inactive.
+
 ### Public filters
 
 - `wpll_current_user_can` (bool) — gate seeing and sorting by the column. Applied at the point of use, not at load.
